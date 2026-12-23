@@ -16,8 +16,8 @@ from importlib.util import find_spec
 import cv2
 import numpy as np
 import torch
+from cv2.typing import MatLike
 
-from comic_localizer.core.constants import SegmentationType
 from comic_localizer.core.plugin import (
     DetectionResult,
     IntPluginArgument,
@@ -27,7 +27,11 @@ from comic_localizer.core.plugin import (
     Segmenter,
     StringPluginArgument,
 )
+from comic_localizer.core.typing import Polygon
+from comic_localizer.segmentation.assign import FoundText, assign_text
 from comic_localizer.utils import get_default_torch_device
+
+type _Box = tuple[int, int, int, int]
 
 _DEFAULT_REPO = "TareHimself/comic-text-mask"
 
@@ -45,6 +49,16 @@ def _letterbox(img: np.ndarray, size: int) -> tuple[np.ndarray, tuple[int, int, 
         img, (nw, nh), interpolation=cv2.INTER_AREA
     )
     return canvas, (ox, oy, nw, nh)
+
+
+def _text_shapes(mask: MatLike, min_area: int) -> list[Polygon]:
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    shapes = [
+        cv2.approxPolyDP(contour, 1.5, True).reshape(-1, 2).astype(np.int32)
+        for contour in contours
+        if cv2.contourArea(contour) >= min_area
+    ]
+    return [shape for shape in shapes if len(shape) >= 3]
 
 
 class TextMaskSegmenter(Segmenter):
@@ -101,10 +115,10 @@ class TextMaskSegmenter(Segmenter):
         frames: list[np.ndarray],
         detections: list[list[DetectionResult]],
     ) -> list[list[SegmentationResult]]:
-        out: list[list[SegmentationResult]] = [[] for _ in frames]
+        found: list[list[FoundText]] = [[] for _ in frames]
 
         canvases: list[np.ndarray] = []
-        jobs: list[tuple] = []  # (frame_idx, crop_box, letterbox_box, detection)
+        jobs: list[tuple[int, _Box, _Box, DetectionResult]] = []
         for fi, (frame, dets) in enumerate(zip(frames, detections)):
             h, w = frame.shape[:2]
             for det in dets:
@@ -115,32 +129,22 @@ class TextMaskSegmenter(Segmenter):
                 canvases.append(canvas)
                 jobs.append((fi, box, lb, det))
 
-        if not canvases:
-            return out
-
-        for (fi, (x1, y1, x2, y2), (ox, oy, nw, nh), det), prob in zip(
-            jobs, self._probs(canvases)
-        ):
+        probs: list[MatLike] = list(self._probs(canvases)) if canvases else []
+        for (fi, (x1, y1, x2, y2), (ox, oy, nw, nh), det), prob in zip(jobs, probs):
             p = cv2.resize(
                 prob[oy : oy + nh, ox : ox + nw],
                 (x2 - x1, y2 - y1),
                 interpolation=cv2.INTER_LINEAR,
             )
-            mask = (p > self.threshold).astype(np.uint8) * 255
-            contours, _ = cv2.findContours(
-                mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            mask: MatLike = (p > self.threshold).astype(np.uint8) * 255
+            found[fi].extend(
+                FoundText(shape + np.array([x1, y1], np.int32), det.confidence)
+                for shape in _text_shapes(mask, self.min_area)
             )
-            for c in contours:
-                if cv2.contourArea(c) < self.min_area:
-                    continue
-                poly = cv2.approxPolyDP(c, 1.5, True).reshape(-1, 2) + (x1, y1)
-                if len(poly) >= 3:
-                    out[fi].append(
-                        SegmentationResult(
-                            SegmentationType.Text, poly.astype(int), det.confidence
-                        )
-                    )
-        return out
+        return [
+            assign_text(texts, dets, frame.shape[:2])
+            for texts, dets, frame in zip(found, detections, frames, strict=True)
+        ]
 
     async def segment(
         self,

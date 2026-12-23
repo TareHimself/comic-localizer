@@ -1,6 +1,5 @@
 import numpy as np
 
-from comic_localizer.core.constants import SegmentationType
 from comic_localizer.core.plugin import (
     DetectionResult,
     PluginArgument,
@@ -9,6 +8,7 @@ from comic_localizer.core.plugin import (
     Segmenter,
     SegmentationResult,
 )
+from comic_localizer.segmentation.assign import FoundText, assign_text
 from ultralytics import YOLO
 import torch
 import asyncio
@@ -24,16 +24,11 @@ class YoloSegmenter(Segmenter):
         self.model = YOLO(model=model_path, verbose=False)
         self.device = device
 
-    @staticmethod
-    def conv_cls(cls_id: int):
-        try:
-            return SegmentationType(cls_id)
-        except ValueError:
-            return SegmentationType.Text
-
-    def predict(self, batch):
+    def predict(
+        self, batch: list[np.ndarray], detections: list[list[DetectionResult]]
+    ) -> list[list[SegmentationResult]]:
         with torch.inference_mode():
-            results = []
+            results: list[list[FoundText]] = []
             for prediction in self.model.predict(
                 [
                     x[..., ::-1] for x in batch
@@ -42,32 +37,33 @@ class YoloSegmenter(Segmenter):
                 device=self.device,
                 verbose=False,
             ):
-                result = []
+                result: list[FoundText] = []
 
                 if prediction.masks is not None and prediction.boxes is not None:
-                    classes = prediction.boxes.cls.cpu().int()  # type: ignore[union-attr]
-                    confidence = prediction.boxes.conf.cpu()  # type: ignore[union-attr]
+                    confidence: list[float] = prediction.boxes.conf.tolist()  # type: ignore[union-attr]
                     masks = prediction.masks.xy
 
-                    for mask, cls, conf in zip(masks, classes, confidence):
-                        result.append(
-                            SegmentationResult(
-                                YoloSegmenter.conv_cls(int(cls.item())),
-                                mask.astype(int),
-                                conf.item(),
-                            )
-                        )
+                    result = [
+                        FoundText(mask.astype(np.int32), conf)
+                        for mask, conf in zip(masks, confidence)
+                        if len(mask) > 0
+                    ]
 
                 results.append(result)
 
-            return results
+            return [
+                assign_text(found, frame_detections, frame.shape[:2])
+                for found, frame_detections, frame in zip(
+                    results, detections, batch, strict=True
+                )
+            ]
 
     async def segment(
         self,
         frames: list[np.ndarray],
         detections: list[list[DetectionResult]],
     ) -> list[list[SegmentationResult]]:
-        return await asyncio.to_thread(self.predict, frames)
+        return await asyncio.to_thread(self.predict, frames, detections)
 
     @staticmethod
     def get_name() -> str:

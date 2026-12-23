@@ -9,6 +9,7 @@ from comic_localizer.cleaning.deepfillv2 import DeepFillV2Cleaner
 from comic_localizer.cleaning.lama import LamaCleaner
 from comic_localizer.core.constants import DetectionType, SegmentationType
 from comic_localizer.core.plugin import DetectionResult, SegmentationResult
+from comic_localizer.pipelines.image_to_image import ImageToImagePipeline
 
 
 class _ConstantInpaintModel:
@@ -34,11 +35,15 @@ def test_extract_patches_mask_background_is_zero_not_one(monkeypatch):
     cleaner = _make_cleaner(monkeypatch)
     frame = np.zeros((20, 20, 3), dtype=np.uint8)
     points = np.array([[5, 5], [15, 5], [15, 15], [5, 15]])
-    segment = SegmentationResult(SegmentationType.Text, points, confidence=1.0)
+    segment = SegmentationResult(
+        SegmentationType.Text, [points, points + 1], confidence=1.0
+    )
 
-    patches = cleaner.extract_patches([frame], [[segment]])
+    page_mask = ImageToImagePipeline().make_mask(frame, [segment])
 
-    assert len(patches) == 1
+    patches = cleaner.extract_patches([frame], [page_mask], [[segment]])
+
+    assert len(patches) == 2
     mask = patches[0].mask
     assert mask[0, 0] == 0
     assert mask[9, 9] == 255
