@@ -110,7 +110,7 @@ one name → class registry (`get_all()`), and exposes:
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
 | OCR | `DebugOCR`, `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
 | Translator | `DebugTranslator`, `PipeTranslator` (passthrough), `CTranslateTranslator`, `DeepLTranslator`, `HuggingFaceTranslator`, `OpenAiTranslator` |
-| Drawer | `HorizontalDrawer` (font-fit + wrap text renderer) |
+| Drawer | `HorizontalDrawer` (font-fit + wrap text renderer), `PolyglyphDrawer` (the same job done by Polyglyph, all texts in one call; needs the `polyglyph` extra, see the [README](README.md#optional-polyglyph)) |
 
 ## Color-space convention
 

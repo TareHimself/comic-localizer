@@ -142,6 +142,22 @@
       ]
     },
     {
+      "path": "localizer/scripts",
+      "holds": "developer scripts, such as comparing drawers",
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer/detection",
+        "localizer/src/comic_localizer/segmentation",
+        "localizer/src/comic_localizer/cleaning",
+        "localizer/src/comic_localizer/color_detection",
+        "localizer/src/comic_localizer/ocr",
+        "localizer/src/comic_localizer/translation",
+        "localizer/src/comic_localizer/drawing",
+        "localizer/src/comic_localizer/pipelines",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
       "path": "cli",
       "holds": "command line app",
       "mayImport": [
