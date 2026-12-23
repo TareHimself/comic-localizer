@@ -10,15 +10,16 @@ from more_itertools import split_when
 from typing import Awaitable, Callable, Optional, ParamSpec, TypeVar, overload
 from lingua import Language
 from PIL import Image, ImageFont
-from comic_localizer.core.typing import Vector4i, Vector3u8
+from comic_localizer.core.typing import Polygon, Vector4i, Vector3u8
 import functools
 import time
-from math import floor, ceil
 
 P = ParamSpec("P")
 R = TypeVar("R")
 
 _perf_enabled = False
+
+OUTLINE_SEARCH_SIZE = 256
 
 
 class PerfContext:
@@ -554,79 +555,60 @@ def maximal_rectangle(grid: np.ndarray) -> np.ndarray:
     return np.array([best_x, best_y, best_w, best_h], dtype=np.int64)
 
 
-def compute_draw_bbox(section: np.ndarray) -> Vector4i:
+def polygon_size(polygon: Polygon) -> tuple[int, int]:
+    """Height and width of a polygon whose smallest x and y are 0"""
+    width, height = polygon.max(axis=0) + 1
+    return int(height), int(width)
+
+
+def find_bubble_polygon(section: np.ndarray) -> Polygon:
+    """The outline of the largest bright or dark area, or the whole section without one"""
     grey = ensure_gray(section)
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    section_height, section_width = grey.shape[:2]
+    scale: float = OUTLINE_SEARCH_SIZE / min(section_height, section_width)
+    grey = cv2.resize(
+        grey,
+        (round(section_width * scale), round(section_height * scale)),
+        interpolation=cv2.INTER_LINEAR if scale > 1 else cv2.INTER_AREA,
+    )
 
-    height, width = grey.shape[:2]
-
-    min_dim = min(height, width)
-
-    scale_to = 256
-    scale = 1
-    # Scaling for consistent kernel ops
-    if min_dim != scale_to:
-        scale = scale_to / float(min_dim)
-
-    if scale != 1:
-        new_width = round(width * scale)
-        new_height = round(height * scale)
-        grey = cv2.resize(
-            grey,
-            (new_width, new_height),
-            interpolation=cv2.INTER_LINEAR if scale > 1 else cv2.INTER_AREA,
-        )
-        height = new_height
-        width = new_width
-
-    ret, thresh = cv2.threshold(grey, 200, 255, 0)
-
-    mostlyWhite = np.mean(thresh > 127) > 0.5
-
-    # if an image has a lot of white the actual bubble is probably black so we would want to invert it because morphology will cleanup white areas
-    if mostlyWhite:
+    _, thresh = cv2.threshold(grey, 200, 255, cv2.THRESH_BINARY)
+    mostly_white = np.mean(thresh > 127) > 0.5
+    # morphology cleans up white areas, so the bubble has to be the black one
+    if mostly_white:
         thresh = 255 - thresh
 
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
     morphed = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel, iterations=2)
     morphed = cv2.dilate(morphed, kernel)
 
-    padding = 4
-    padded = np.zeros(
-        (height + (padding * 2), width + (padding * 2)), dtype=morphed.dtype
+    contours, _ = cv2.findContours(
+        255 - morphed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
     )
+    outlines = [
+        np.array(contour, np.float32).reshape(-1, 2)
+        for contour in contours
+        if len(contour) >= 3
+    ]
+    right, bottom = section_width - 1, section_height - 1
+    if not outlines:
+        return np.array([[0, 0], [right, 0], [right, bottom], [0, bottom]], np.int32)
 
-    start = padding
-    # pad and invert since bubble is probably black and cv2.findContours needs it white
-    padded[start : start + height, start : start + width] = 255 - morphed
+    # cv2.resize aligns the edges of the images, not the centers of the first pixels
+    outline = max(outlines, key=cv2.contourArea)
+    points = np.round((outline + 0.5) / scale - 0.5)
+    points = np.where(outline == 0, 0, points)
+    last = np.array([grey.shape[1] - 1, grey.shape[0] - 1])
+    end = np.array([right, bottom])
+    return np.where(outline == last, end, np.clip(points, 0, end)).astype(np.int32)
 
-    # interior content (residue, background showing through) gets painted
-    # over by the opaque text regardless, so fill it in rather than treating it as an obstacle.
-    contours, _hierarchy = cv2.findContours(
-        padded, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-    )
 
-    if len(contours) == 0:
-        return np.array([0, 0, width, height], dtype=np.int32)
-
-    largest_contour = max(contours, key=cv2.contourArea)
-
-    solid = np.zeros_like(padded)
-    cv2.fillPoly(solid, [largest_contour], (255,))
-
-    rect = maximal_rectangle(solid > 0)
-
-    if rect[2] == 0 or rect[3] == 0:
-        return np.array([0, 0, width, height], dtype=np.int32)
-
-    p1x, p1y = rect[0], rect[1]
-    p2x, p2y = rect[0] + rect[2] - 1, rect[1] + rect[3] - 1
-
-    p1x = np.maximum(0, floor((p1x - padding) / scale))
-    p1y = np.maximum(0, floor((p1y - padding) / scale))
-    p2x = np.maximum(0, ceil(((p2x - padding) + 1) / scale))
-    p2y = np.maximum(0, ceil(((p2y - padding) + 1) / scale))
-    result = np.array([p1x, p1y, p2x, p2y], dtype=np.int32)
-    return result
+def largest_rectangle_inside(polygon: Polygon) -> Vector4i:
+    """Returns [x1, y1, x2, y2], where x2 and y2 are just past the rectangle"""
+    shape = np.zeros(polygon_size(polygon), np.uint8)
+    cv2.fillPoly(shape, [polygon], (1,))
+    x, y, width, height = maximal_rectangle(shape > 0)
+    return np.array([x, y, x + width, y + height], np.int32)
 
 
 def get_available_pytorch_devices() -> list[tuple[str, str]]:

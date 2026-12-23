@@ -114,11 +114,18 @@ def test_ensure_gray_uses_rgb_channel_order():
     assert gray[0, 0] == pytest.approx(76, abs=1)
 
 
-def test_compute_draw_bbox_returns_full_when_no_contours():
-    """When no bright contour exists, draw bbox should default to full section bounds."""
-    section = np.zeros((8, 10, 3), dtype=np.uint8)
-    bbox = utils.compute_draw_bbox(section)
-    assert np.array_equal(bbox, np.array([0, 0, 10, 8], dtype=np.int32))
+def test_section_without_a_bubble_gives_the_whole_section():
+    polygon = utils.find_bubble_polygon(np.zeros((8, 10, 3), dtype=np.uint8))
+    assert utils.polygon_size(polygon) == (8, 10)
+    assert np.array_equal(utils.largest_rectangle_inside(polygon), [0, 0, 10, 8])
+
+
+@pytest.mark.parametrize("size", [1, 3, 256, 2000])
+def test_rectangle_of_a_rectangular_polygon_is_the_polygon(size):
+    corners = [[0, 0], [size - 1, 0], [size - 1, 2 * size - 1], [0, 2 * size - 1]]
+    polygon = np.array(corners, dtype=np.int32)
+    rectangle = utils.largest_rectangle_inside(polygon)
+    assert np.array_equal(rectangle, [0, 0, size, 2 * size])
 
 
 def test_natural_sort_key_orders_numeric_suffixes_numerically():

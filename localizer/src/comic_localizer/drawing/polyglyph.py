@@ -19,7 +19,8 @@ from comic_localizer.core.plugin import (
     StringPluginArgument,
     TranslatorResult,
 )
-from comic_localizer.core.typing import Vector3u8
+from comic_localizer.core.typing import Polygon, Vector3u8
+from comic_localizer.utils import largest_rectangle_inside, polygon_size
 
 Image = NDArray[np.uint8]
 
@@ -31,7 +32,7 @@ HYPHEN = "-"
 
 @dataclass(frozen=True)
 class DrawnText:
-    frame: Image
+    picture: Image
     mask: Image
     result: pg.Layout | pg.DrawError
     removed_letters: tuple[str, ...]
@@ -40,7 +41,7 @@ class DrawnText:
 @dataclass(frozen=True)
 class PlacedText:
     text: str
-    frame: Image
+    polygon: Polygon
     top: int
     color: ColorDetectionResult
     splits_words: bool = True
@@ -82,22 +83,23 @@ class PolyglyphDrawer(Drawer):
 
     def draw_texts(
         self,
-        frames: list[Image],
+        polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
     ) -> list[DrawnText]:
-        """Stacks all frames on one canvas, because one call for all texts is fastest."""
-        if not frames:
+        """Stacks all texts on one canvas, because one call for all texts is fastest."""
+        if not polygons:
             return []
-        tops = list(accumulate((frame.shape[0] for frame in frames), initial=0))
-        width = max(frame.shape[1] for frame in frames)
+        sizes = [polygon_size(polygon) for polygon in polygons]
+        tops = list(accumulate((height for height, _ in sizes), initial=0))
+        width = max(width for _, width in sizes)
         text = np.zeros((tops[-1], width, 3), np.uint8)
         mask = np.zeros((tops[-1], width), np.uint8)
         canvas = pg.Canvas(text, mask, pool=self.pool)
         placed = [
-            PlacedText(translation.text, frame, top, color)
-            for translation, frame, top, color in zip(
-                translations, frames, tops[:-1], colors, strict=True
+            PlacedText(translation.text, polygon, top, color)
+            for translation, polygon, top, color in zip(
+                translations, polygons, tops[:-1], colors, strict=True
             )
         ]
 
@@ -123,13 +125,11 @@ class PolyglyphDrawer(Drawer):
         ]
 
     def _text_area(self, item: PlacedText) -> pg.TextArea:
-        height, width = item.frame.shape[:2]
-        top, bottom = item.top, item.top + height
+        x1, y1, x2, y2 = map(int, largest_rectangle_inside(item.polygon))
+        top, bottom = item.top + y1, item.top + y2
         color = item.color
         return pg.TextArea(
-            pg.Region.from_polygon(
-                [[0, top], [width, top], [width, bottom], [0, bottom]]
-            ),
+            pg.Region.from_polygon([[x1, top], [x2, top], [x2, bottom], [x1, bottom]]),
             item.text,
             self.font,
             self.options[color.outline_size > 0, item.splits_words],
@@ -139,27 +139,27 @@ class PolyglyphDrawer(Drawer):
     @override
     async def draw(
         self,
-        frames: list[Image],
+        polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
     ) -> list[tuple[Image, Image]]:
-        drawn = await asyncio.to_thread(self.draw_texts, frames, translations, colors)
-        for number, (text, translation) in enumerate(
-            zip(drawn, translations, strict=True), start=1
+        drawn = await asyncio.to_thread(self.draw_texts, polygons, translations, colors)
+        for number, (text, polygon, translation) in enumerate(
+            zip(drawn, polygons, translations, strict=True), start=1
         ):
             problem = describe_problem(text)
             if problem is not None:
-                height, width = text.mask.shape
+                x1, y1, x2, y2 = largest_rectangle_inside(polygon)
                 logger.warning(
                     'PolyglyphDrawer: text %d of %d %s, area %dx%d: "%s"',
                     number,
                     len(drawn),
                     problem,
-                    width,
-                    height,
+                    x2 - x1,
+                    y2 - y1,
                     translation.text,
                 )
-        return [(text.frame, text.mask) for text in drawn]
+        return [(text.picture, text.mask) for text in drawn]
 
     @staticmethod
     @override
@@ -248,12 +248,11 @@ def _cut_out(
     result: pg.Layout | pg.DrawError,
     removed_letters: tuple[str, ...],
 ) -> DrawnText:
-    height, width = item.frame.shape[:2]
-    own_text = text[item.top : item.top + height, :width]
-    own_mask = mask[item.top : item.top + height, :width]
+    height, width = polygon_size(item.polygon)
+    own_area = np.s_[item.top : item.top + height, :width]
     return DrawnText(
-        frame=np.where(own_mask[..., None] > 0, own_text, item.frame),
-        mask=own_mask,
+        picture=text[own_area],
+        mask=mask[own_area],
         result=result,
         removed_letters=removed_letters,
     )

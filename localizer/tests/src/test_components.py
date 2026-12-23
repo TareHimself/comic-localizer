@@ -26,6 +26,11 @@ DEBUG_TRANSLATED_LANGUAGE = "fr"
 DRAWER_FONT = "dummy.ttf"  # real rendering paths monkeypatch load_font
 
 
+def box_polygon(height: int, width: int) -> np.ndarray:
+    right, bottom = width - 1, height - 1
+    return np.array([[0, 0], [right, 0], [right, bottom], [0, bottom]], np.int32)
+
+
 @pytest.mark.asyncio
 async def test_debug_ocr_outputs_configured_text_for_each_frame():
     """Debug OCR should produce configured text and language for each input frame."""
@@ -129,20 +134,21 @@ def test_horizontal_drawer_requires_a_font_file():
 def test_horizontal_drawer_draw_text_returns_empty_mask_for_blank_text():
     """Drawer should no-op when translation text is blank or whitespace only."""
     drawer = HorizontalDrawer(font_file=DRAWER_FONT)
-    frame = np.zeros((10, 10, 3), dtype=np.uint8)
+    polygon = box_polygon(10, 10)
     translation = TranslatorResult(text="   ", language="en")
     color = ColorDetectionResult(np.array([255, 255, 255], dtype=np.uint8))
 
-    drawn, mask = drawer.draw_text(frame, translation, color)
+    drawn, mask = drawer.draw_text(polygon, translation, color)
 
-    assert np.array_equal(drawn, frame)
+    assert drawn.shape == (10, 10, 3)
+    assert mask.shape == (10, 10)
     assert np.count_nonzero(mask) == 0
 
 
 def test_horizontal_drawer_draw_text_returns_empty_mask_when_fit_fails(monkeypatch):
     """Drawer should no-op when font fitting cannot find any valid wrapping."""
     drawer = HorizontalDrawer(font_file=DRAWER_FONT)
-    frame = np.zeros((10, 10, 3), dtype=np.uint8)
+    polygon = box_polygon(10, 10)
     translation = TranslatorResult(text="hello", language="en")
     color = ColorDetectionResult(np.array([255, 255, 255], dtype=np.uint8))
 
@@ -150,9 +156,10 @@ def test_horizontal_drawer_draw_text_returns_empty_mask_when_fit_fails(monkeypat
         "comic_localizer.drawing.horizontal.find_best_font_size", lambda *a, **k: None
     )
 
-    drawn, mask = drawer.draw_text(frame, translation, color)
+    drawn, mask = drawer.draw_text(polygon, translation, color)
 
-    assert np.array_equal(drawn, frame)
+    assert drawn.shape == (10, 10, 3)
+    assert mask.shape == (10, 10)
     assert np.count_nonzero(mask) == 0
 
 
@@ -161,7 +168,7 @@ def test_horizontal_drawer_draw_text_renders_requested_rgb_color(monkeypatch):
     from PIL import ImageFont
 
     drawer = HorizontalDrawer(font_file=DRAWER_FONT)
-    frame = np.zeros((40, 40, 3), dtype=np.uint8)
+    polygon = box_polygon(40, 40)
     translation = TranslatorResult(text="A", language="en")
     red = np.array([255, 0, 0], dtype=np.uint8)
     color = ColorDetectionResult(red, outline_size=0)
@@ -181,28 +188,27 @@ def test_horizontal_drawer_draw_text_renders_requested_rgb_color(monkeypatch):
         lambda *a, **k: default_font,
     )
 
-    drawn, mask = drawer.draw_text(frame, translation, color)
+    drawn, mask = drawer.draw_text(polygon, translation, color)
 
     drawn_pixels = drawn[mask > 0]
     assert len(drawn_pixels) > 0
-    # Requested color is pure red; red channel should dominate, not blue.
-    assert np.all(drawn_pixels[:, 0].astype(int) > drawn_pixels[:, 2].astype(int))
+    assert (drawn_pixels == red).all()
 
 
 @pytest.mark.asyncio
 async def test_horizontal_drawer_async_draw_returns_pair_for_each_item(monkeypatch):
-    """Async draw should return one (drawn, mask) tuple per frame."""
+    """Async draw should return one (drawn, mask) tuple per polygon."""
     drawer = HorizontalDrawer(font_file=DRAWER_FONT)
-    frame = np.zeros((8, 8, 3), dtype=np.uint8)
+    polygon = box_polygon(8, 8)
     translation = TranslatorResult(text="hello", language="en")
     color = ColorDetectionResult(np.array([255, 255, 255], dtype=np.uint8))
 
-    def fake_draw_text(frame, translation, color):
-        return frame.copy(), np.zeros(frame.shape[:2], dtype=np.uint8)
+    def fake_draw_text(polygon, translation, color):
+        return np.zeros((8, 8, 3), np.uint8), np.zeros((8, 8), np.uint8)
 
     monkeypatch.setattr(drawer, "draw_text", fake_draw_text)
 
-    out = await drawer.draw([frame], [translation], [color])
+    out = await drawer.draw([polygon], [translation], [color])
     assert len(out) == 1
-    assert out[0][0].shape == frame.shape
-    assert out[0][1].shape == frame.shape[:2]
+    assert out[0][0].shape == (8, 8, 3)
+    assert out[0][1].shape == (8, 8)

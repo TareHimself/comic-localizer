@@ -19,6 +19,7 @@ from comic_localizer.core.plugin import (
 )
 from comic_localizer.pipelines.image_to_image import ImageToImagePipeline
 from comic_localizer.pipelines.image_to_image import FrameSection
+from comic_localizer.utils import polygon_size
 
 
 BLACK_PIXEL = np.array([0, 0, 0], dtype=np.uint8)
@@ -81,13 +82,11 @@ class StubColorDetector(ColorDetector):
 
 
 class StubDrawer(Drawer):
-    async def draw(self, frames, translations, colors):
-        results = []
-        for frame in frames:
-            drawn = np.full_like(frame, 200, dtype=np.uint8)
-            mask = np.full(frame.shape[:2], 255, dtype=np.uint8)
-            results.append((drawn, mask))
-        return results
+    async def draw(self, polygons, translations, colors):
+        return [
+            (np.full((*size, 3), 200, np.uint8), np.full(size, 255, np.uint8))
+            for size in map(polygon_size, polygons)
+        ]
 
 
 def _detection(x1=0, y1=0, x2=2, y2=2):
@@ -221,8 +220,9 @@ def test_extract_detected_sections_returns_section_with_expected_geometry():
     assert section.section.shape == (4, 6, 3)
     assert section.cleaned_section.shape == (4, 6, 3)
     assert section.mask.shape == (4, 6)
-    assert section.draw_section.ndim == 3
-    assert section.draw_bbox.shape == (4,)
+    x1, y1, x2, y2 = section.draw_bbox
+    assert polygon_size(section.polygon) == (y2 - y1, x2 - x1)
+    assert x1 >= 1 and y1 >= 2 and x2 <= 7 and y2 <= 6
 
 
 @pytest.mark.asyncio
@@ -264,7 +264,7 @@ def test_composite_drawn_sections_overwrites_target_with_masked_drawn_pixels():
         mask=np.zeros((4, 4), dtype=np.uint8),
         text=np.zeros((4, 4, 3), dtype=np.uint8),
         bbox=np.array([1, 1, 5, 5], dtype=np.int32),
-        draw_section=source[1:5, 1:5],
+        polygon=np.array([[0, 0], [3, 0], [3, 3], [0, 3]], dtype=np.int32),
         draw_bbox=np.array([1, 1, 5, 5], dtype=np.int32),
     )
 
