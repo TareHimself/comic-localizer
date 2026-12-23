@@ -234,21 +234,80 @@ async def test_a_bubble_without_shared_text_keeps_its_letters(segmenter):
 
 
 @pytest.mark.asyncio
-async def test_the_image_is_the_same_as_before_when_no_text_on_the_page_is_shared(
-    segmenter,
+async def test_the_image_does_not_depend_on_the_page_outside_the_box(segmenter):
+    boxes: list[Box] = [(100, 100, 220, 220), (60, 100, 98, 220)]
+    page = page_with([(120, 140, 135, 160), (180, 150, 195, 170)])
+    changed = page_with([(80, 140, 90, 160), (150, 232, 170, 250)])
+    changed[changed[..., 0] == 255] = (250, 210, 220)
+    changed[100:220, 100:220] = page[100:220, 100:220]
+
+    image, _ = await ocr_images(page, boxes, segmenter)
+    image_on_changed_page, _ = await ocr_images(changed, boxes, segmenter)
+
+    assert np.array_equal(image, image_on_changed_page)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("paper", "outline"),
+    [((255, 235, 190), (240, 40, 60)), ((120, 60, 90), (250, 250, 250))],
+    ids=["light_paper", "dark_paper"],
+)
+async def test_outlined_letters_keep_their_colors_on_the_color_of_the_paper(
+    segmenter, paper, outline
 ):
-    boxes: list[Box] = [(20, 20, 90, 120), (150, 100, 330, 260)]
-    page = page_with([(40, 40, 55, 60), *RIGHT_LETTERS])
-    detections = await FixedBoxes(boxes).detect([page])
-    [segments] = await segmenter([page], detections)
-    text = np.zeros(PAGE_SIZE, np.uint8)
-    cv2.fillPoly(text, [p for s in segments for p in s.polygons], (255,))
-    before = cv2.inpaint(page, cv2.bitwise_not(text), 1, cv2.INPAINT_TELEA)
+    box: Box = (60, 60, 240, 220)
+    letters: list[Box] = [(120, 100, 140, 120), (120, 150, 140, 170)]
+    page = page_with([])
+    page[60:220, 60:240] = paper
+    for x1, y1, x2, y2 in letters:
+        page[y1 - 5 : y2 + 5, x1 - 5 : x2 + 5] = outline
+        page[y1:y2, x1:x2] = (90, 10, 40)
+
+    [image] = await ocr_images(page, [box], segmenter)
+
+    for x1, y1, x2, y2 in letters:
+        own = slice(y1 - 60, y2 - 60), slice(x1 - 60, x2 - 60)
+        assert (image[own] == (90, 10, 40)).all()
+    assert (image[:20] == paper).all()
+    assert (image[:, 120:] == paper).all()
+
+
+@pytest.mark.asyncio
+async def test_the_text_of_a_neighbor_does_not_change_the_image(segmenter):
+    own: Box = (155, 150, 170, 175)
+    neighbors: list[Box] = [(181, 150, 196, 175), (181, 185, 196, 205)]
+
+    alone = await ocr_images(page_with([own]), OVERLAPPING, segmenter)
+    together = await ocr_images(page_with([own, *neighbors]), OVERLAPPING, segmenter)
+
+    assert np.array_equal(together[0], alone[0])
+    assert shows(together[1], OVERLAPPING[1], neighbors[0])
+
+
+@pytest.mark.asyncio
+async def test_a_neighbor_that_covers_most_of_a_box_does_not_give_the_color(segmenter):
+    paper = (250, 220, 230)
+    boxes: list[Box] = [(100, 60, 200, 240), (110, 60, 340, 240)]
+    page = page_with([(115, 70, 330, 230)])
+    page[page[..., 0] == 255] = paper
 
     images = await ocr_images(page, boxes, segmenter)
 
-    for image, (x1, y1, x2, y2) in zip(images, boxes, strict=True):
-        assert np.array_equal(image, before[y1:y2, x1:x2])
+    assert (images[0] == paper).all()
+
+
+@pytest.mark.asyncio
+async def test_a_box_full_of_text_and_a_box_without_text_give_an_image(segmenter):
+    full: Box = (40, 40, 100, 90)
+    empty: Box = (200, 100, 330, 260)
+    page = page_with([(30, 30, 110, 100)])
+    page[100:260, 200:330] = (250, 220, 230)
+
+    images = await ocr_images(page, [full, empty], segmenter)
+
+    assert np.array_equal(images[0], page[40:90, 40:100])
+    assert np.array_equal(images[1], page[100:260, 200:330])
 
 
 @pytest.mark.asyncio

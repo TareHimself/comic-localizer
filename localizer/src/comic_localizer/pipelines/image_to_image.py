@@ -15,6 +15,7 @@ import numpy as np
 import cv2
 import asyncio
 from comic_localizer.core.typing import Polygon, Vector4i
+from comic_localizer.pipelines.ocr_image import text_on_flat_color
 from comic_localizer.utils import (
     cut_shared_areas,
     find_bubble_polygon,
@@ -104,14 +105,6 @@ class ImageToImagePipeline(Pipeline):
 
         return result
 
-    @staticmethod
-    def show_only_own_text(
-        section: np.ndarray, cleaned_section: np.ndarray, own_mask: np.ndarray
-    ) -> np.ndarray:
-        if not own_mask.any():
-            return cleaned_section.copy()
-        return cv2.inpaint(section, cv2.bitwise_not(own_mask), 1, cv2.INPAINT_TELEA)
-
     # not sure if we could still optimize here ?
     def extract_detected_sections(
         self,
@@ -123,13 +116,11 @@ class ImageToImagePipeline(Pipeline):
         segments: list[SegmentationResult],
     ) -> list[FrameSection]:
         sections = []
-        # should work better than just black
-        text_only = cv2.inpaint(frame, cv2.bitwise_not(mask), 1, cv2.INPAINT_TELEA)
 
         for result, segment in zip(detection, segments, strict=True):
             x1, y1, x2, y2 = result.bbox
             own_mask = self.make_mask(frame, [segment])[y1:y2, x1:x2]
-            holds_only_own_text = np.array_equal(own_mask, mask[y1:y2, x1:x2])
+            other_mask = cv2.subtract(mask[y1:y2, x1:x2], own_mask)
             outline = find_bubble_polygon(cleaned_frame[y1:y2, x1:x2])
             polygon, draw_bbox = place_on_page(
                 outline + np.array([x1, y1], outline.dtype)
@@ -142,11 +133,7 @@ class ImageToImagePipeline(Pipeline):
                     frame[y1:y2, x1:x2],
                     cleaned_frame[y1:y2, x1:x2],
                     own_mask,
-                    text_only[y1:y2, x1:x2]
-                    if holds_only_own_text
-                    else self.show_only_own_text(
-                        frame[y1:y2, x1:x2], cleaned_frame[y1:y2, x1:x2], own_mask
-                    ),
+                    text_on_flat_color(frame[y1:y2, x1:x2], own_mask, other_mask),
                     result.bbox.copy(),
                     polygon,
                     draw_bbox,
