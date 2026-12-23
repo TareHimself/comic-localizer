@@ -1,0 +1,28 @@
+{
+  "commands": {
+    "build": {
+      "missing": "the app runs from source"
+    },
+    "types": "uv run --locked --project ../localizer/tests basedpyright --baselinemode=lock",
+    "lint": "uv run --locked --project ../localizer/tests ruff check . && uv run --locked --project ../localizer/tests ruff format --check .",
+    "unused": "uv run --locked --project ../localizer/tests vulture --config vulture.toml && uv run --locked --project ../localizer/tests deptry .",
+    "size": "uv run --locked --project ../localizer/tests ruff check --select C901,PLR0915 .",
+    "test": {
+      "missing": "the app has no tests"
+    },
+    "story": {
+      "missing": "the app has no tests"
+    }
+  },
+  "folders": [
+    {
+      "path": ".",
+      "holds": "command line app",
+      "mayImport": []
+    }
+  ],
+  "importsCheckedBy": {
+    "missing": "one folder, and it may import all of localizer"
+  },
+  "testPaths": []
+}

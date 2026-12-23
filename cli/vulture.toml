@@ -1,0 +1,3 @@
+[tool.vulture]
+paths = ["."]
+exclude = ["*/.venv/*", "*/.local/*"]

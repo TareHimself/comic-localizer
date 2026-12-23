@@ -25,26 +25,62 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
 
-      - name: build
+      - name: localizer build
         if: ${{ !cancelled() }}
-        run: uv build --wheel localizer
+        working-directory: localizer
+        run: uv build --wheel
 
-      - name: types
+      - name: localizer types
         if: ${{ !cancelled() }}
-        run: uv run --locked --project localizer/tests basedpyright --baselinemode=lock
+        working-directory: localizer
+        run: uv run --locked --project tests basedpyright --baselinemode=lock
 
-      - name: lint
+      - name: localizer lint
         if: ${{ !cancelled() }}
-        run: uv run --locked --project localizer/tests ruff check localizer cli ui && uv run --locked --project localizer/tests ruff format --check localizer cli ui && uv run --locked --project localizer/tests lint-imports
+        working-directory: localizer
+        run: uv run --locked --project tests ruff check . && uv run --locked --project tests ruff format --check . && uv run --locked --project tests lint-imports
 
-      - name: unused
+      - name: localizer unused
         if: ${{ !cancelled() }}
-        run: uv run --locked --project localizer/tests vulture --config vulture.toml && uv run --locked --project localizer/tests deptry localizer --config localizer/pyproject.toml && uv run --locked --project localizer/tests deptry cli --config cli/pyproject.toml
+        working-directory: localizer
+        run: uv run --locked --project tests vulture --config vulture.toml && uv run --locked --project tests deptry .
 
-      - name: size
+      - name: localizer size
         if: ${{ !cancelled() }}
-        run: uv run --locked --project localizer/tests ruff check --select C901,PLR0915 localizer cli ui
+        working-directory: localizer
+        run: uv run --locked --project tests ruff check --select C901,PLR0915 .
 
-      - name: test
+      - name: localizer test
         if: ${{ !cancelled() }}
-        run: uv run --locked --project localizer/tests pytest localizer/tests
+        working-directory: localizer
+        run: uv run --locked --project tests pytest tests
+
+      - name: cli types
+        if: ${{ !cancelled() }}
+        working-directory: cli
+        run: uv run --locked --project ../localizer/tests basedpyright --baselinemode=lock
+
+      - name: cli lint
+        if: ${{ !cancelled() }}
+        working-directory: cli
+        run: uv run --locked --project ../localizer/tests ruff check . && uv run --locked --project ../localizer/tests ruff format --check .
+
+      - name: cli unused
+        if: ${{ !cancelled() }}
+        working-directory: cli
+        run: uv run --locked --project ../localizer/tests vulture --config vulture.toml && uv run --locked --project ../localizer/tests deptry .
+
+      - name: cli size
+        if: ${{ !cancelled() }}
+        working-directory: cli
+        run: uv run --locked --project ../localizer/tests ruff check --select C901,PLR0915 .
+
+      - name: ui lint
+        if: ${{ !cancelled() }}
+        working-directory: ui
+        run: uv run --locked --project ../localizer/tests ruff check . && uv run --locked --project ../localizer/tests ruff format --check .
+
+      - name: ui size
+        if: ${{ !cancelled() }}
+        working-directory: ui
+        run: uv run --locked --project ../localizer/tests ruff check --select C901,PLR0915 .

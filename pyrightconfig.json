@@ -1,7 +1,0 @@
-{
-  "include": ["localizer/src", "localizer/scripts", "cli"],
-  "extraPaths": ["localizer/src"],
-  "pythonVersion": "3.12",
-  "pythonPlatform": "Linux",
-  "typeCheckingMode": "strict"
-}
