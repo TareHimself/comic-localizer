@@ -18,3 +18,23 @@ uv pip install --index-url https://download.pytorch.org/whl/cu128 --upgrade torc
 ```
 
 If you use another CUDA version, swap `cu128` for the matching index from the PyTorch install matrix.
+
+## Optional: Polyglyph
+`PolyglyphDrawer` needs the `polyglyph` extra. It is built from source, so install [Rust](https://rustup.rs) first.
+
+```bash
+uv sync --extra polyglyph
+```
+
+The same command works in `cli` and `ui`. Without the extra, the drawer is not offered.
+
+It takes the arguments of `HorizontalDrawer`, plus `outline_percent`. A text that does not fit is left out. A letter the font does not have is removed (a dash becomes a space). Both give a warning. In code, `draw_texts` returns the result and the removed letters of each text.
+
+### Compare it with `HorizontalDrawer`
+Run from the project root. It needs a folder of pages, a font and the YOLO models.
+
+```bash
+uv run --locked --project localizer/tests python localizer/scripts/compare_drawers.py --pages <folder> --font <file> --detector <model> --segmenter <model>
+```
+
+It prints the time per page, the font sizes and the texts not drawn or changed. The report and a side by side picture of each page go to `localizer/.local/drawer-comparison`.

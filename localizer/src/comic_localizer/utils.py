@@ -250,10 +250,13 @@ def has_white(image: np.ndarray):
     return cv2.countNonZero(white_pixels) > 0
 
 
-def natural_sort_key(value: str) -> list:
+def natural_sort_key(value: str) -> list[tuple[bool, int | str]]:
+    """The flag puts numbers before words, so that the two are never compared"""
     groups = split_when(value, lambda a, b: a.isdigit() != b.isdigit())
     return [
-        int("".join(group)) if group[0].isdigit() else "".join(group).lower()
+        (False, int("".join(group)))
+        if group[0].isdigit()
+        else (True, "".join(group).lower())
         for group in groups
     ]
 

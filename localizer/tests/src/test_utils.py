@@ -131,6 +131,11 @@ def test_natural_sort_key_orders_numeric_suffixes_numerically():
     ]
 
 
+def test_natural_sort_key_orders_names_that_start_with_a_number_or_a_word():
+    names = ["cover.png", "10.png", "2.png"]
+    assert sorted(names, key=utils.natural_sort_key) == ["2.png", "10.png", "cover.png"]
+
+
 def test_has_white_detects_white_pixels_presence():
     """White-pixel detector should distinguish threshold-matching and empty images."""
     image = np.zeros((3, 3, 3), dtype=np.uint8)

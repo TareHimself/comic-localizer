@@ -13,6 +13,8 @@ dependencies = [
     "torchvision",
 ]
 
+[project.optional-dependencies]
+polyglyph = ["comic-localizer[polyglyph]"]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

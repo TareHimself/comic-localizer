@@ -1,6 +1,6 @@
 # Fonts
 
-No font is bundled. `HorizontalDrawer` (and the config's `font_file`) needs a
+No font is bundled. `HorizontalDrawer` and `PolyglyphDrawer` (`font_file` in the config) need a
 path to a TrueType/OpenType file you supply.
 
 Drop the files anywhere and point `font_file` at them (e.g.

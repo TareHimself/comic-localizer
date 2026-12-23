@@ -68,7 +68,7 @@ def test_every_check_passes_from_the_project_root(project_copy: Path):
     assert not failed, "\n".join(failed)
 
 
-@pytest.mark.parametrize("folder", [f"{PACKAGE}/drawing", "cli"])
+@pytest.mark.parametrize("folder", [f"{PACKAGE}/drawing", "localizer/scripts", "cli"])
 @pytest.mark.parametrize(
     ("check", "code", "message"),
     [

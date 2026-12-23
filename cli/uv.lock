@@ -123,8 +123,17 @@ dependencies = [
     { name = "comic-localizer" },
 ]
 
+[package.optional-dependencies]
+polyglyph = [
+    { name = "comic-localizer", extra = ["polyglyph"] },
+]
+
 [package.metadata]
-requires-dist = [{ name = "comic-localizer", editable = "../localizer" }]
+requires-dist = [
+    { name = "comic-localizer", editable = "../localizer" },
+    { name = "comic-localizer", extras = ["polyglyph"], marker = "extra == 'polyglyph'", editable = "../localizer" },
+]
+provides-extras = ["polyglyph"]
 
 [[package]]
 name = "click"
@@ -160,6 +169,7 @@ dependencies = [
     { name = "fugashi" },
     { name = "hf-xet" },
     { name = "httpx" },
+    { name = "huggingface-hub" },
     { name = "jaconv" },
     { name = "langcodes" },
     { name = "language-data" },
@@ -176,11 +186,17 @@ dependencies = [
     { name = "pydantic" },
     { name = "pyphen" },
     { name = "pyyaml" },
+    { name = "rectpack" },
     { name = "sacremoses" },
     { name = "sentencepiece" },
     { name = "transformers" },
     { name = "ultralytics" },
     { name = "unidic-lite" },
+]
+
+[package.optional-dependencies]
+polyglyph = [
+    { name = "polyglyph" },
 ]
 
 [package.metadata]
@@ -193,6 +209,7 @@ requires-dist = [
     { name = "fugashi", specifier = ">=1.5.2" },
     { name = "hf-xet", specifier = ">=1.2.0" },
     { name = "httpx", specifier = ">=0.28.1" },
+    { name = "huggingface-hub", specifier = ">=0.26" },
     { name = "jaconv", specifier = ">=0.4.1" },
     { name = "langcodes", specifier = ">=3.5.1" },
     { name = "language-data", specifier = ">=1.4.0" },
@@ -205,16 +222,19 @@ requires-dist = [
     { name = "openai", specifier = "==2.14.0" },
     { name = "opencv-python-headless", specifier = ">=4.11.0.86" },
     { name = "pillow", specifier = ">=12.0.0" },
+    { name = "polyglyph", marker = "extra == 'polyglyph'", git = "https://github.com/TareHimself/polyglyph?subdirectory=crates%2Fpolyglyph-python&rev=15f67ba9ca06781a0931e3c62ccf6878d6c2b3a6" },
     { name = "protobuf", specifier = ">=6.33.1" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyphen", specifier = ">=0.17.2" },
     { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "rectpack", specifier = ">=0.2.2" },
     { name = "sacremoses", specifier = ">=0.1.1" },
     { name = "sentencepiece", specifier = ">=0.2.1" },
     { name = "transformers", specifier = ">=4.57.3" },
     { name = "ultralytics", specifier = ">=8.3.233" },
     { name = "unidic-lite", specifier = ">=1.0.8" },
 ]
+provides-extras = ["polyglyph"]
 
 [[package]]
 name = "contourpy"
@@ -1451,6 +1471,14 @@ wheels = [
 ]
 
 [[package]]
+name = "polyglyph"
+version = "0.1.0"
+source = { git = "https://github.com/TareHimself/polyglyph?subdirectory=crates%2Fpolyglyph-python&rev=15f67ba9ca06781a0931e3c62ccf6878d6c2b3a6#15f67ba9ca06781a0931e3c62ccf6878d6c2b3a6" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[[package]]
 name = "protobuf"
 version = "6.33.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1728,6 +1756,12 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/f0/7a/1c7270340330e575b92f397352af856a8c06f230aa3e76f86b39d01b416a/pyyaml-6.0.3-cp314-cp314t-win_amd64.whl", hash = "sha256:4ad1906908f2f5ae4e5a8ddfce73c320c2a1429ec52eafd27138b7f1cbe341c9", size = 174062, upload-time = "2025-09-25T21:32:55.767Z" },
     { url = "https://files.pythonhosted.org/packages/f1/12/de94a39c2ef588c7e6455cfbe7343d3b2dc9d6b6b2f40c4c6565744c873d/pyyaml-6.0.3-cp314-cp314t-win_arm64.whl", hash = "sha256:ebc55a14a21cb14062aa4162f906cd962b28e2e9ea38f9b4391244cd8de4ae0b", size = 149341, upload-time = "2025-09-25T21:32:56.828Z" },
 ]
+
+[[package]]
+name = "rectpack"
+version = "0.2.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d6/72/b965bbfcfe5bcd486bbfc10a73345d51551971457ac2b84f786bfc6d86db/rectpack-0.2.2.tar.gz", hash = "sha256:15e383505fdfbaeb55ec640a5825d9ca2ce89019a6cdd552d6e57ec36c68ba2a", size = 17888, upload-time = "2021-11-24T21:12:56.557Z" }
 
 [[package]]
 name = "regex"

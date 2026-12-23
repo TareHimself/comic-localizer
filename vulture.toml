@@ -1,5 +1,5 @@
 [tool.vulture]
-paths = ["localizer/src", "cli"]
+paths = ["localizer/src", "localizer/scripts", "cli"]
 exclude = ["*/.venv/*", "*/.local/*"]
 ignore_names = [
     "disable_perf",

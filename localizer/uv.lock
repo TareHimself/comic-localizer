@@ -174,6 +174,11 @@ dependencies = [
     { name = "unidic-lite" },
 ]
 
+[package.optional-dependencies]
+polyglyph = [
+    { name = "polyglyph" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "accelerate", specifier = ">=1.12.0" },
@@ -197,6 +202,7 @@ requires-dist = [
     { name = "openai", specifier = "==2.14.0" },
     { name = "opencv-python-headless", specifier = ">=4.11.0.86" },
     { name = "pillow", specifier = ">=12.0.0" },
+    { name = "polyglyph", marker = "extra == 'polyglyph'", git = "https://github.com/TareHimself/polyglyph?subdirectory=crates%2Fpolyglyph-python&rev=15f67ba9ca06781a0931e3c62ccf6878d6c2b3a6" },
     { name = "protobuf", specifier = ">=6.33.1" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyphen", specifier = ">=0.17.2" },
@@ -208,6 +214,7 @@ requires-dist = [
     { name = "ultralytics", specifier = ">=8.3.233" },
     { name = "unidic-lite", specifier = ">=1.0.8" },
 ]
+provides-extras = ["polyglyph"]
 
 [[package]]
 name = "contourpy"
@@ -1431,6 +1438,14 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/11/b2/3fede95feee441be64b4bcb32444679a8fbb7a453a10251583053f6efe52/polars_runtime_32-1.36.1-cp39-abi3-manylinux_2_24_aarch64.whl", hash = "sha256:d9d077bb9df711bc635a86540df48242bb91975b353e53ef261c6fae6cb0948f", size = 40688448, upload-time = "2025-12-10T01:14:05.131Z" },
     { url = "https://files.pythonhosted.org/packages/05/0f/e629713a72999939b7b4bfdbf030a32794db588b04fdf3dc977dd8ea6c53/polars_runtime_32-1.36.1-cp39-abi3-win_amd64.whl", hash = "sha256:cc17101f28c9a169ff8b5b8d4977a3683cd403621841623825525f440b564cf0", size = 44464898, upload-time = "2025-12-10T01:14:08.296Z" },
     { url = "https://files.pythonhosted.org/packages/d1/d8/a12e6aa14f63784cead437083319ec7cece0d5bb9a5bfe7678cc6578b52a/polars_runtime_32-1.36.1-cp39-abi3-win_arm64.whl", hash = "sha256:809e73857be71250141225ddd5d2b30c97e6340aeaa0d445f930e01bef6888dc", size = 39798896, upload-time = "2025-12-10T01:14:11.568Z" },
+]
+
+[[package]]
+name = "polyglyph"
+version = "0.1.0"
+source = { git = "https://github.com/TareHimself/polyglyph?subdirectory=crates%2Fpolyglyph-python&rev=15f67ba9ca06781a0931e3c62ccf6878d6c2b3a6#15f67ba9ca06781a0931e3c62ccf6878d6c2b3a6" }
+dependencies = [
+    { name = "numpy" },
 ]
 
 [[package]]
