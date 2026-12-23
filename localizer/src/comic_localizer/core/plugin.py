@@ -346,11 +346,13 @@ class Detector(BasePlugin):
 
 
 class SegmentationResult:
+    """All text of one detection"""
+
     def __init__(
-        self, type: SegmentationType, points: np.ndarray, confidence: float
+        self, type: SegmentationType, polygons: list[Polygon], confidence: float
     ):
         self.type = type
-        self.points = points
+        self.polygons = polygons
         self.confidence = confidence
 
 
@@ -363,7 +365,15 @@ class Segmenter(BasePlugin):
         frames: list[np.ndarray],
         detections: list[list[DetectionResult]],
     ) -> list[list[SegmentationResult]]:
-        return [[] for _ in frames]
+        """
+        Finds the text of every detection.
+        :return: for each frame one result per detection, in the order of the detections.
+            A detection without text gets a result without polygons.
+        """
+        return [
+            [SegmentationResult(SegmentationType.Text, [], 0.0) for _ in found]
+            for found in detections
+        ]
 
     @perf_async(name_override="segment")
     async def __call__(
@@ -371,7 +381,29 @@ class Segmenter(BasePlugin):
         frames: list[np.ndarray],
         detections: list[list[DetectionResult]],
     ) -> list[list[SegmentationResult]]:
-        return await self.segment(frames, detections)
+        results = await self.segment(frames, detections)
+        self._check_one_result_per_detection(results, detections)
+        return results
+
+    def _check_one_result_per_detection(
+        self,
+        results: list[list[SegmentationResult]],
+        detections: list[list[DetectionResult]],
+    ) -> None:
+        name = type(self).__name__
+        if len(results) != len(detections):
+            raise ValueError(
+                f"{name}: {len(detections)} frames need as many lists of results, "
+                f"got {len(results)}"
+            )
+        for number, (found, expected) in enumerate(
+            zip(results, detections, strict=True), start=1
+        ):
+            if len(found) != len(expected):
+                raise ValueError(
+                    f"{name}: frame {number} has {len(expected)} detections and needs "
+                    f"one result for each, got {len(found)}"
+                )
 
 
 class Cleaner(BasePlugin):

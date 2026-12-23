@@ -63,7 +63,7 @@ implementation and an async `__call__` entry point:
 | Base class     | `__call__` signature                                                          | Produces |
 |-----------------|--------------------------------------------------------------------------------|----------|
 | `Detector`      | `(frames) -> list[list[DetectionResult]]`                                       | Bounding boxes for text-bearing regions (`DetectionType.TextInBubble` / `TextOnPage`) |
-| `Segmenter`     | `(frames) -> list[list[SegmentationResult]]`                                     | Per-glyph/word polygons (`points`) used to build a precise inpainting mask |
+| `Segmenter`     | `(frames, detections) -> list[list[SegmentationResult]]`                         | One result per detection, in the same order: all `polygons` of the text that belongs to it. Used for the inpainting mask and the OCR image. A wrong number of results is an error |
 | `Cleaner`       | `(frames, masks, segments, detections) -> list[np.ndarray]`                       | Frames with the original text removed/inpainted |
 | `ColorDetector` | `(text, cleaned, original) -> list[ColorDetectionResult]`                        | Text + outline RGB color to draw with |
 | `OCR`           | `(batch of cropped sections) -> list[OcrResult]`                                 | Extracted text + detected language per section |
@@ -104,8 +104,8 @@ one name → class registry (`get_all()`), and exposes:
 
 | Category | Implementations |
 |---|---|
-| Detector | `YoloDetector` (Ultralytics YOLO) |
-| Segmenter | `YoloSegmenter` (Ultralytics YOLO, instance segmentation) |
+| Detector | `YoloDetector` (Ultralytics YOLO). See [Detector classes](#detector-classes) |
+| Segmenter | `YoloSegmenter` (Ultralytics YOLO, instance segmentation), `TextMaskSegmenter` (finds single letters inside each detection). See [Text assignment](#text-assignment) |
 | Cleaner | `AllWhiteCleaner`, `OpenCvCleaner` (`cv2.inpaint`), `LamaCleaner`, `DeepFillV2Cleaner` (both share `PatchedAiCleaner`: torch-scripted inpainting models, optionally run per-patch instead of on the whole frame). `LamaCleaner` needs no `model_path` -- it pulls its default model from the Hub; `model_path` may be a local file, a `owner/name` repo id, or `owner/name:filename`. |
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
 | OCR | `DebugOCR`, `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
@@ -124,6 +124,41 @@ convert at that boundary, not before. PIL-facing helpers (`cv2_to_pil`,
 `pil_to_cv2`, `ensure_gray` in `utils.py`) assume RGB throughout, since PIL's
 own array convention is RGB.
 
+## Detector classes
+
+`YoloDetector` goes by the class names of the model, in any case and any order:
+
+| Name | Becomes |
+|---|---|
+| `text_bubble`, `bubble` | `TextInBubble` |
+| `text_free`, `text` | `TextOnPage` |
+
+For other names set `label_mapping`, which replaces this table. Every class of
+the model needs a target, `bubble`, `free` or `ignore`:
+
+```yaml
+label_mapping: "speech=bubble, sfx=free, face=ignore"
+```
+
+A wrong mapping stops the detector when it loads. Free text is skipped unless
+`skip_free_text` is off. Then a free text box is still dropped if at least half
+of it is inside one bubble box, because the model found the same text twice.
+
+## Text assignment
+
+`segmentation/assign.py` gives the text that a model found to the detections.
+Every segmenter that finds text by itself should use it:
+
+1. Shapes that touch are joined, so text that was found twice counts once.
+2. Each piece goes to the box with the nearest center. The distance is relative
+   to the size of the box: `max(|dx| / half width, |dy| / half height)`.
+3. A piece that reaches into two or more boxes, with less than 90% of it in any
+   one of them, is cut where the distances are equal.
+4. Text outside every box is left out.
+
+A box that also covers text of another detection gets its own OCR image. The
+others are cut from one image of the whole page.
+
 ## The two pipelines
 
 ### `ImageToImagePipeline` (`pipelines/image_to_image.py`)
@@ -136,8 +171,8 @@ internal dataclasses carry state through the pipeline:
 - `TranslatableFrame` — a frame that had at least one detection, plus its
   detections and (once computed) segments.
 - `FrameSection` — one detected region within a frame: the raw crop, the
-  cleaned crop, the inpainted-mask-only crop fed to OCR (`text`), the mask
-  crop, and the bubble's `polygon` (via `find_bubble_polygon`) with
+  cleaned crop, the crop fed to OCR that shows only the text of this detection
+  (`text`), the mask of that text, and the bubble's `polygon` (via `find_bubble_polygon`) with
   `draw_bbox`, its place on the page. A drawer gets only the polygon, moved so
   that its smallest x and y are 0, and returns a picture and a mask of the
   polygon's size. A drawer that needs a rectangle calls
@@ -163,13 +198,13 @@ flowchart TD
     A["Input batch (RGB images)"] --> B["Detector.detect(frames)"]
     B --> C{"Any detections\nin this frame?"}
     C -- No --> PASS["Frame passes through unchanged"]
-    C -- Yes --> D["Segmenter.segment(frames)\n(precise per-glyph polygons)"]
+    C -- Yes --> D["Segmenter.segment(frames, detections)\n(text polygons per detection)"]
     D --> E["make_mask(frame, segments)\nfillPoly -> binary inpaint mask"]
     E --> F["Cleaner.clean(frames, masks, segments, detections)\n(inpaint / whiteout the masked text)"]
     F --> G["clean_frames_using_masks_and_detections\ncomposite cleaned pixels only inside\nmask ∩ detection boxes"]
     G --> H{"OCR plugin is the\nno-op default class?"}
     H -- Yes --> CLEANONLY["Return cleaned frame\n(clean-only mode, no translation)"]
-    H -- No --> I["extract_detected_sections_batched\nper detection: raw crop, cleaned crop,\nmask crop, inpainted-text-only crop, bubble polygon"]
+    H -- No --> I["extract_detected_sections_batched\nper detection: raw crop, cleaned crop,\nmask and OCR image of its own text, bubble polygon"]
     I --> J["OCR(section.text for each section)"]
     J --> K{"OCR text\nnon-empty?"}
     K -- No --> DROP["Drop section\n(cleaned background is kept as-is)"]

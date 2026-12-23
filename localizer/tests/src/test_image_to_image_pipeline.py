@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from comic_localizer.core.constants import DetectionType
+from comic_localizer.core.constants import DetectionType, SegmentationType
 from comic_localizer.core.plugin import (
     Cleaner,
     ColorDetectionResult,
@@ -13,6 +13,7 @@ from comic_localizer.core.plugin import (
     Drawer,
     OCR,
     OcrResult,
+    SegmentationResult,
     Segmenter,
     Translator,
     TranslatorResult,
@@ -29,6 +30,7 @@ SMALL_FRAME_SHAPE = (6, 6, 3)
 ENGLISH_LANGUAGE = "en"
 HELLO_TEXT = "hello"
 BONJOUR_TEXT = "bonjour"
+NO_TEXT = SegmentationResult(SegmentationType.Text, [], 0.0)
 
 
 class StubDetector(Detector):
@@ -37,14 +39,6 @@ class StubDetector(Detector):
 
     async def detect(self, frames):
         return self._detections
-
-
-class StubSegmenter(Segmenter):
-    def __init__(self, segments):
-        self._segments = segments
-
-    async def segment(self, frames, detections):
-        return self._segments
 
 
 class StubCleaner(Cleaner):
@@ -117,7 +111,7 @@ async def test_pipeline_cleans_only_detected_regions_when_default_ocr():
 
     pipeline = ImageToImagePipeline(
         detector=StubDetector([[_detection(1, 1, 3, 3)]]),
-        segmenter=StubSegmenter([[]]),
+        segmenter=Segmenter(),
         cleaner=StubCleaner([cleaned]),
         ocr=OCR(),
     )
@@ -137,7 +131,7 @@ async def test_pipeline_runs_full_translation_draw_flow():
 
     pipeline = ImageToImagePipeline(
         detector=StubDetector([[_detection(0, 0, 6, 6)]]),
-        segmenter=StubSegmenter([[]]),
+        segmenter=Segmenter(),
         cleaner=StubCleaner([cleaned]),
         ocr=StubOCR([HELLO_TEXT]),
         translator=StubTranslator([BONJOUR_TEXT]),
@@ -158,7 +152,7 @@ async def test_pipeline_skips_draw_when_ocr_is_empty():
 
     pipeline = ImageToImagePipeline(
         detector=StubDetector([[_detection(0, 0, 6, 6)]]),
-        segmenter=StubSegmenter([[]]),
+        segmenter=Segmenter(),
         cleaner=StubCleaner([frame.copy()]),
         ocr=StubOCR(["   "]),
         translator=StubTranslator(["ignored"]),
@@ -211,6 +205,7 @@ def test_extract_detected_sections_returns_section_with_expected_geometry():
         cleaned,
         mask,
         [_detection(1, 2, 7, 6)],
+        [NO_TEXT],
     )
 
     assert len(sections) == 1
@@ -245,6 +240,7 @@ async def test_extract_detected_sections_batched_flattens_results_across_frames(
         cleaned_frames,
         masks,
         detections,
+        [[NO_TEXT, NO_TEXT], [NO_TEXT]],
     )
 
     assert len(sections) == 3

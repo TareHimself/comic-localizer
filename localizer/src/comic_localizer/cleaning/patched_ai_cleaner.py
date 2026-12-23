@@ -163,31 +163,27 @@ class PatchedAiCleaner(Cleaner):
         return result
 
     def extract_patches(
-        self, frames: list[np.ndarray], segments: list[list[SegmentationResult]]
+        self,
+        frames: list[np.ndarray],
+        masks: list[np.ndarray],
+        segments: list[list[SegmentationResult]],
     ) -> list[_AiImagePatch]:
         patches: list[_AiImagePatch] = []
 
-        for frame, frame_segments in zip(frames, segments):
+        for frame, mask, frame_segments in zip(frames, masks, segments):
             h, w = frame.shape[:2]
             size_vec = np.array([w, h], dtype=np.int32)
-            for segment in frame_segments:
-                actual_p1 = np.array(np.minimum.reduce(segment.points))
-                actual_p2 = np.array(np.maximum.reduce(segment.points))
+            for polygon in (p for s in frame_segments for p in s.polygons):
+                actual_p1 = np.array(np.minimum.reduce(polygon))
+                actual_p2 = np.minimum(np.maximum.reduce(polygon) + 1, size_vec)
                 p1 = np.maximum(actual_p1 - self.patch_padding, self.zero_max)
                 p2 = np.minimum(actual_p2 + self.patch_padding, size_vec)
                 final_offfset_padding = actual_p1 - p1
                 actual_size = actual_p2 - actual_p1
 
                 frame_patch = frame[p1[1] : p2[1], p1[0] : p2[0]]
-                mask_patch_size = p2 - p1
-                mask_patch = np.zeros(
-                    (mask_patch_size[1], mask_patch_size[0]), dtype=frame.dtype
-                )
-                cv2.fillPoly(
-                    mask_patch,
-                    [np.array([point - p1 for point in segment.points])],
-                    (255, 255, 255),
-                )
+                # with all text, because patches overlap and the last one stays
+                mask_patch = mask[p1[1] : p2[1], p1[0] : p2[0]]
 
                 patches.append(
                     _AiImagePatch(
@@ -267,7 +263,7 @@ class PatchedAiCleaner(Cleaner):
 
         ai_cleaned = [x.copy() for x in frames]
         if self.inpaint_patches:
-            patches = self.extract_patches(ai_cleaned, segments)
+            patches = self.extract_patches(ai_cleaned, masks, segments)
         else:
             patches = [
                 _AiImagePatch(

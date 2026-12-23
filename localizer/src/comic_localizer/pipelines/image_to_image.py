@@ -98,12 +98,19 @@ class ImageToImagePipeline(Pipeline):
         h, w = frame.shape[:2]
         result = np.zeros((h, w), dtype=np.uint8)
 
-        if len(segments) == 0:
-            return result
-        segments_list = [a.points for a in segments]
-        cv2.fillPoly(result, segments_list, (255, 255, 255))
+        # one call per polygon, because one call for all of them empties areas covered twice
+        for polygon in (p for s in segments for p in s.polygons):
+            cv2.fillPoly(result, [polygon], (255,))
 
         return result
+
+    @staticmethod
+    def show_only_own_text(
+        section: np.ndarray, cleaned_section: np.ndarray, own_mask: np.ndarray
+    ) -> np.ndarray:
+        if not own_mask.any():
+            return cleaned_section.copy()
+        return cv2.inpaint(section, cv2.bitwise_not(own_mask), 1, cv2.INPAINT_TELEA)
 
     # not sure if we could still optimize here ?
     def extract_detected_sections(
@@ -113,13 +120,16 @@ class ImageToImagePipeline(Pipeline):
         cleaned_frame: np.ndarray,
         mask: np.ndarray,
         detection: list[DetectionResult],
+        segments: list[SegmentationResult],
     ) -> list[FrameSection]:
         sections = []
         # should work better than just black
         text_only = cv2.inpaint(frame, cv2.bitwise_not(mask), 1, cv2.INPAINT_TELEA)
 
-        for result in detection:
+        for result, segment in zip(detection, segments, strict=True):
             x1, y1, x2, y2 = result.bbox
+            own_mask = self.make_mask(frame, [segment])[y1:y2, x1:x2]
+            holds_only_own_text = np.array_equal(own_mask, mask[y1:y2, x1:x2])
             outline = find_bubble_polygon(cleaned_frame[y1:y2, x1:x2])
             polygon, draw_bbox = place_on_page(
                 outline + np.array([x1, y1], outline.dtype)
@@ -131,8 +141,12 @@ class ImageToImagePipeline(Pipeline):
                     frame,
                     frame[y1:y2, x1:x2],
                     cleaned_frame[y1:y2, x1:x2],
-                    mask[y1:y2, x1:x2],
-                    text_only[y1:y2, x1:x2],
+                    own_mask,
+                    text_only[y1:y2, x1:x2]
+                    if holds_only_own_text
+                    else self.show_only_own_text(
+                        frame[y1:y2, x1:x2], cleaned_frame[y1:y2, x1:x2], own_mask
+                    ),
                     result.bbox.copy(),
                     polygon,
                     draw_bbox,
@@ -148,6 +162,7 @@ class ImageToImagePipeline(Pipeline):
         cleaned_frames: list[np.ndarray],
         masks: list[np.ndarray],
         detections: list[list[DetectionResult]],
+        segments: list[list[SegmentationResult]],
     ) -> list[FrameSection]:
         result = []
         for sections in await asyncio.gather(
@@ -159,9 +174,23 @@ class ImageToImagePipeline(Pipeline):
                     cleaned_frame,
                     mask,
                     detection,
+                    frame_segments,
                 )
-                for x, frame, cleaned_frame, mask, detection in zip(
-                    range(len(frames)), frames, cleaned_frames, masks, detections
+                for x, (
+                    frame,
+                    cleaned_frame,
+                    mask,
+                    detection,
+                    frame_segments,
+                ) in enumerate(
+                    zip(
+                        frames,
+                        cleaned_frames,
+                        masks,
+                        detections,
+                        segments,
+                        strict=True,
+                    )
                 )
             ]
         ):
@@ -328,7 +357,7 @@ class ImageToImagePipeline(Pipeline):
 
         # each detection is a section so this is a flat list of all detections (maybe we do some kind of grouping here to help paralelism) in the future
         sections = await self.extract_detected_sections_batched(
-            raw_translatable_frames, cleaned_frames, masks, detections
+            raw_translatable_frames, cleaned_frames, masks, detections, segments
         )
 
         # perform ocr on each detection

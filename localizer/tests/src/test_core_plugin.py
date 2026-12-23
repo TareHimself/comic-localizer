@@ -216,5 +216,5 @@ def test_detection_and_segmentation_result_objects_store_values():
     assert np.array_equal(detection.bbox, np.array([1, 2, 3, 4], dtype=np.int32))
 
     assert segmentation.type == SegmentationType.Text
-    assert len(segmentation.points) == 1
+    assert len(segmentation.polygons) == 1
     assert segmentation.confidence == 0.9
