@@ -156,8 +156,21 @@ Every segmenter that finds text by itself should use it:
    one of them, is cut where the distances are equal.
 4. Text outside every box is left out.
 
-A box that also covers text of another detection gets its own OCR image. The
-others are cut from one image of the whole page.
+## OCR image
+
+`text_on_flat_color` in `pipelines/ocr_image.py` makes the image that OCR and
+color detection read. It depends only on the pixels and masks inside the box:
+
+- The box's own text keeps its pixels. Everything else gets one color.
+- The color is the median of the pixels 4 to 6 px outside the text, away from
+  other text. This gets past outlines and glow.
+- With fewer than 20 such pixels, it is the median of the text mask's edge.
+- A box without text of its own gets the median color of the box, without other
+  text. If other text covers the whole box, it is white.
+
+`TextMaskSegmenter` masks follow the letters and suit this best. With
+`YoloSegmenter`, manga OCR reads about 3 in 100 boxes worse than with an
+inpainted background.
 
 ## The two pipelines
 
