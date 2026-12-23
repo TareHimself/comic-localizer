@@ -1,12 +1,13 @@
 import numpy as np
 import torch
-from comic_localizer.core.typing import Vector4i, Vector3u8
+from comic_localizer.core.typing import Polygon, Vector4i, Vector3u8
 from comic_localizer.utils import (
     get_available_pytorch_devices,
     get_default_language,
     standardize_language_code,
     inverse_luminance_color,
     perf_async,
+    polygon_size,
 )
 from typing import Any, Type, Optional
 from .constants import DetectionType, SegmentationType
@@ -305,20 +306,24 @@ class Drawer(BasePlugin):
 
     async def draw(
         self,
-        frames: list[np.ndarray],
+        polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
     ) -> list[tuple[np.ndarray, np.ndarray]]:
-        return [(x.copy(), x.copy()) for x in frames]
+        """Returns an RGB picture and a mask per text, both as large as its polygon"""
+        return [
+            (np.zeros((*size, 3), np.uint8), np.zeros(size, np.uint8))
+            for size in map(polygon_size, polygons)
+        ]
 
     @perf_async(name_override="draw")
     async def __call__(
         self,
-        frames: list[np.ndarray],
+        polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
     ) -> list[tuple[np.ndarray, np.ndarray]]:
-        return await self.draw(frames, translations, colors)
+        return await self.draw(polygons, translations, colors)
 
 
 class DetectionResult:

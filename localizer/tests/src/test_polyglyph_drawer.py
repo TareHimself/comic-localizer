@@ -40,6 +40,11 @@ def white(height: int, width: int) -> np.ndarray:
     return np.full((height, width, 3), 255, np.uint8)
 
 
+def box_polygon(height: int, width: int) -> np.ndarray:
+    right, bottom = width - 1, height - 1
+    return np.array([[0, 0], [right, 0], [right, bottom], [0, bottom]], np.int32)
+
+
 def text_colors(outline_size: int) -> ColorDetectionResult:
     return ColorDetectionResult(RED, outline_size, BLUE)
 
@@ -94,21 +99,21 @@ async def test_horizontal_config_works_after_changing_only_the_class(tmp_path: P
 
 async def test_text_and_outline_have_the_detected_colors():
     drawer = PolyglyphDrawer(FONT, outline_percent=15)
-    frames = [white(120, 200), white(90, 260)]
+    polygons = [box_polygon(120, 200), box_polygon(90, 260)]
     texts = [TranslatorResult("Hello"), TranslatorResult("Hello")]
 
-    outlined, plain = await drawer.draw(frames, texts, [text_colors(1), text_colors(0)])
+    outlined, plain = await drawer.draw(
+        polygons, texts, [text_colors(1), text_colors(0)]
+    )
 
     def has(drawn: tuple[np.ndarray, np.ndarray], color: np.ndarray) -> bool:
-        frame, mask = drawn
-        return bool(((frame == color).all(axis=2) & (mask == 255)).any())
+        picture, mask = drawn
+        return bool(((picture == color).all(axis=2) & (mask == 255)).any())
 
     assert has(outlined, RED)
     assert has(outlined, BLUE)
     assert (plain[0][plain[1] > 0] == RED).all()
-    assert [frame.shape for frame, _ in (outlined, plain)] == [
-        frame.shape for frame in frames
-    ]
+    assert [mask.shape for _, mask in (outlined, plain)] == [(120, 200), (90, 260)]
 
 
 async def test_problems_are_reported_for_each_text(caplog: pytest.LogCaptureFixture):
@@ -120,13 +125,13 @@ async def test_problems_are_reported_for_each_text(caplog: pytest.LogCaptureFixt
         "\u0915",
         "Far too much \u0915 text",
     ]
-    frames = [white(100, 200) for _ in texts]
-    frames[1] = frames[4] = white(20, 20)
+    polygons = [box_polygon(100, 200) for _ in texts]
+    polygons[1] = polygons[4] = box_polygon(20, 20)
     translations = [TranslatorResult(text) for text in texts]
     colors = [text_colors(1)] * len(texts)
 
     with caplog.at_level(logging.WARNING):
-        drawn = await drawer.draw(frames, translations, colors)
+        drawn = await drawer.draw(polygons, translations, colors)
 
     assert caplog.messages == [
         "PolyglyphDrawer: text 2 of 5 not drawn (too_long_at_min_size), "
@@ -139,8 +144,7 @@ async def test_problems_are_reported_for_each_text(caplog: pytest.LogCaptureFixt
         '(too_long_at_min_size), area 20x20: "Far too much \u0915 text"',
     ]
     assert [bool(mask.any()) for _, mask in drawn] == [True, False, True, False, False]
-    assert (drawn[1][0] == frames[1]).all()
-    in_code = drawer.draw_texts(frames, translations, colors)
+    in_code = drawer.draw_texts(polygons, translations, colors)
     assert [text.removed_letters for text in in_code] == [
         (),
         (),
@@ -152,10 +156,10 @@ async def test_problems_are_reported_for_each_text(caplog: pytest.LogCaptureFixt
 
 async def test_the_rest_of_a_text_looks_as_if_the_letter_was_never_there():
     drawer = PolyglyphDrawer(FONT)
-    frames, colors = [white(100, 200)], [text_colors(1)]
+    polygons, colors = [box_polygon(100, 200)], [text_colors(1)]
 
-    [changed] = await drawer.draw(frames, [TranslatorResult("Nope\u0915!")], colors)
-    [plain] = await drawer.draw(frames, [TranslatorResult("Nope!")], colors)
+    [changed] = await drawer.draw(polygons, [TranslatorResult("Nope\u0915!")], colors)
+    [plain] = await drawer.draw(polygons, [TranslatorResult("Nope!")], colors)
 
     assert (changed[0] == plain[0]).all()
 
@@ -177,7 +181,7 @@ def test_a_font_without_a_hyphen_draws_texts_without_splitting_words(
     texts = ["Everyone, run!", "Well-known \u0915"]
 
     drawn = drawer.draw_texts(
-        [white(200, 300) for _ in texts],
+        [box_polygon(200, 300) for _ in texts],
         [TranslatorResult(text) for text in texts],
         [text_colors(1) for _ in texts],
     )
@@ -212,9 +216,9 @@ from comic_localizer.get import construct_plugin_by_name, get_all
 assert [d.__name__ for d in get_drawers()] == ["HorizontalDrawer"]
 assert "PolyglyphDrawer" not in get_all()
 drawer = construct_plugin_by_name("HorizontalDrawer", {{"font_file": {FONT!r}}})
-frame = np.full((100, 200, 3), 255, np.uint8)
+polygon = np.array([[0, 0], [199, 0], [199, 99], [0, 99]], np.int32)
 color = ColorDetectionResult(np.zeros(3, np.uint8), 1)
-[(_, mask)] = asyncio.run(drawer.draw([frame], [TranslatorResult("Hello")], [color]))
+[(_, mask)] = asyncio.run(drawer.draw([polygon], [TranslatorResult("Hello")], [color]))
 assert mask.any()
 """
     result = subprocess.run(

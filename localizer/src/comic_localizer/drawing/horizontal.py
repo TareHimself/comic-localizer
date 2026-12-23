@@ -1,6 +1,6 @@
 from typing import Optional
 import numpy as np
-from PIL import ImageDraw
+from PIL import Image, ImageDraw
 import pyphen
 import asyncio
 from comic_localizer.core.plugin import (
@@ -11,12 +11,13 @@ from comic_localizer.core.plugin import (
     IntPluginArgument,
     TranslatorResult,
 )
+from comic_localizer.core.typing import Polygon
 from comic_localizer.utils import (
     find_best_font_size,
-    cv2_to_pil,
+    largest_rectangle_inside,
     load_font,
     pil_to_cv2,
-    ensure_gray,
+    polygon_size,
 )
 
 
@@ -45,20 +46,24 @@ class HorizontalDrawer(Drawer):
     # TODO make this whole function better
     def draw_text(
         self,
-        frame: np.ndarray,
+        polygon: Polygon,
         translation: TranslatorResult,
         color: ColorDetectionResult,
     ):
-
-        frame_h, frame_w = frame.shape[:2]
+        size = polygon_size(polygon)
+        picture = np.zeros((*size, 3), np.uint8)
+        mask = np.zeros(size, np.uint8)
 
         if len(translation.text.strip()) <= 0:
-            return frame.copy(), np.full((frame_h, frame_w), 0, dtype=np.uint8)
+            return picture, mask
+
+        x1, y1, x2, y2 = largest_rectangle_inside(polygon)
+        area_w, area_h = int(x2 - x1), int(y2 - y1)
 
         fit_result = find_best_font_size(
             translation.text,
             self.font_file,
-            (frame_w - (self.margin * 2), frame_h - (self.margin * 2)),
+            (area_w - (self.margin * 2), area_h - (self.margin * 2)),
             20,
             max_font_size=self.max_font_size,
             min_font_size=self.min_font_size,
@@ -68,21 +73,20 @@ class HorizontalDrawer(Drawer):
         )
 
         if fit_result is None:
-            # cv2.imshow("Fit fail",frame)
-            # cv2.waitKey(0)
-            return frame.copy(), np.full((frame_h, frame_w), 0, dtype=np.uint8)
+            return picture, mask
 
-        mask = np.full_like(frame, 0, dtype=np.uint8)
-        as_pil = cv2_to_pil(frame)
-        mask_as_pill = cv2_to_pil(mask)
+        # the color at the edge of a letter, so that soft edges do not mix with another one
+        edge_color = color.outline_color if color.outline_size > 0 else color.text_color
+        as_pil = Image.new("RGB", (area_w, area_h), tuple(map(int, edge_color)))
+        mask_as_pil = Image.new("L", (area_w, area_h))
 
         pen = ImageDraw.Draw(as_pil)
 
-        mask_pen = ImageDraw.Draw(mask_as_pill)
+        mask_pen = ImageDraw.Draw(mask_as_pil)
 
         font = load_font(self.font_file, size=fit_result.font_size)
         text_bounds = np.array(fit_result.wrap.bounds)
-        available_space_y = frame_h
+        available_space_y = area_h
         centering_offset_y = (available_space_y - text_bounds[1]) / 2
 
         for i in range(len(fit_result.wrap.lines)):
@@ -90,11 +94,11 @@ class HorizontalDrawer(Drawer):
 
             text = " ".join(line.words)
 
-            x1, y1, x2, y2 = font.getbbox(text)
+            left, _, right, _ = font.getbbox(text)
 
-            w = x2 + x1
+            w = right + left
 
-            centering_offset_x = (frame_w - w) / 2
+            centering_offset_x = (area_w - w) / 2
             x_pos = centering_offset_x
             y_pos = centering_offset_y + line.offset
 
@@ -119,24 +123,26 @@ class HorizontalDrawer(Drawer):
                     y_pos,
                 ),
                 str(text),
-                fill=(255, 255, 255, 255),
+                fill=255,
                 font=font,
                 stroke_width=color.outline_size,
-                stroke_fill=(255, 255, 255, 255),
+                stroke_fill=255,
             )
 
-        return pil_to_cv2(as_pil), ensure_gray(pil_to_cv2(mask_as_pill))
+        picture[y1:y2, x1:x2] = pil_to_cv2(as_pil)
+        mask[y1:y2, x1:x2] = pil_to_cv2(mask_as_pil)
+        return picture, mask
 
     async def draw(
         self,
-        frames: list[np.ndarray],
+        polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
     ) -> list[tuple[np.ndarray, np.ndarray]]:
         return await asyncio.gather(
             *[
-                asyncio.to_thread(self.draw_text, frame, translation, color)
-                for frame, translation, color in zip(frames, translations, colors)
+                asyncio.to_thread(self.draw_text, polygon, translation, color)
+                for polygon, translation, color in zip(polygons, translations, colors)
             ]
         )
 

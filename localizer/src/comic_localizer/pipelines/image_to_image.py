@@ -9,12 +9,13 @@ from comic_localizer.core.plugin import (
     Drawer,
     OCR,
     ColorDetector,
+    TranslatorResult,
 )
 import numpy as np
 import cv2
 import asyncio
-from comic_localizer.core.typing import Vector4i
-from comic_localizer.utils import compute_draw_bbox, perf_async
+from comic_localizer.core.typing import Polygon, Vector4i
+from comic_localizer.utils import find_bubble_polygon, perf_async, polygon_size
 
 
 class FrameSection:
@@ -27,7 +28,7 @@ class FrameSection:
         mask: np.ndarray,
         text: np.ndarray,
         bbox: Vector4i,
-        draw_section: np.ndarray,
+        polygon: Polygon,
         draw_bbox: Vector4i,
     ):
         self.source_index = source_index
@@ -37,7 +38,7 @@ class FrameSection:
         self.mask = mask
         self.text = text
         self.bbox = bbox
-        self.draw_section = draw_section
+        self.polygon = polygon
         self.draw_bbox = draw_bbox
 
 
@@ -53,6 +54,11 @@ class TranslatableFrame:
         self.frame = frame
         self.detections = detections
         self.segments = segments
+
+
+def describe_size(shape: tuple[int, ...]) -> str:
+    height, width, *channels = shape
+    return "x".join(str(size) for size in (width, height, *channels))
 
 
 class ImageToImagePipeline(Pipeline):
@@ -101,9 +107,11 @@ class ImageToImagePipeline(Pipeline):
 
         for result in detection:
             x1, y1, x2, y2 = result.bbox
-            draw_bbox = compute_draw_bbox(cleaned_frame[y1:y2, x1:x2])
-            draw_bbox += np.array([x1, y1, x1, y1], dtype=np.int32)
-            dx1, dy1, dx2, dy2 = draw_bbox
+            outline = find_bubble_polygon(cleaned_frame[y1:y2, x1:x2])
+            offset = outline.min(axis=0)
+            polygon = outline - offset
+            height, width = polygon_size(polygon)
+            draw_x, draw_y = np.array([x1, y1]) + offset
 
             sections.append(
                 FrameSection(
@@ -114,8 +122,10 @@ class ImageToImagePipeline(Pipeline):
                     mask[y1:y2, x1:x2],
                     text_only[y1:y2, x1:x2],
                     result.bbox.copy(),
-                    cleaned_frame[dy1:dy2, dx1:dx2],
-                    draw_bbox,
+                    polygon,
+                    np.array(
+                        [draw_x, draw_y, draw_x + width, draw_y + height], np.int32
+                    ),
                 )
             )
 
@@ -182,6 +192,23 @@ class ImageToImagePipeline(Pipeline):
                 for args in zip(frames, cleaned_frames, masks, detections)
             ]
         )
+
+    def check_drawn_sizes(
+        self,
+        sections: list[FrameSection],
+        translations: list[TranslatorResult],
+        drawn_results: list[tuple[np.ndarray, np.ndarray]],
+    ):
+        for section, translation, (picture, mask) in zip(
+            sections, translations, drawn_results, strict=True
+        ):
+            size = polygon_size(section.polygon)
+            if picture.shape != (*size, 3) or mask.shape != size:
+                raise ValueError(
+                    f'{type(self.drawer).__name__}: text "{translation.text}" needs a '
+                    f"{describe_size(size)} RGB picture and a mask of the same size, got "
+                    f"picture {describe_size(picture.shape)}, mask {describe_size(mask.shape)}"
+                )
 
     def composite_drawn_sections(
         self, sections: list[tuple[FrameSection, np.ndarray, np.ndarray]]
@@ -325,10 +352,12 @@ class ImageToImagePipeline(Pipeline):
                 )
 
                 drawn_results = await self.drawer(
-                    [section.draw_section for section in sections],
+                    [section.polygon for section in sections],
                     translation_results,
                     color_detection_results,
                 )
+
+                self.check_drawn_sizes(sections, translation_results, drawn_results)
 
                 frame_sections = [[] for _ in range(len(raw_translatable_frames))]
 

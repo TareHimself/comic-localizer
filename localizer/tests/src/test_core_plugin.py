@@ -182,13 +182,11 @@ async def test_base_cleaner_drawer_color_detector_contracts():
     assert len(colors) == 1
     assert isinstance(colors[0], ColorDetectionResult)
 
-    drawn = await drawer(
-        [frame],
-        [],
-        colors,
-    )
-    assert len(drawn) == 1
-    assert len(drawn[0]) == 2
+    polygon = np.array([[0, 0], [5, 0], [5, 3]], dtype=np.int32)
+    [(picture, drawn_mask)] = await drawer([polygon], [], colors)
+    assert picture.shape == (4, 6, 3)
+    assert drawn_mask.shape == (4, 6)
+    assert not drawn_mask.any()
 
 
 def test_color_detection_result_defaults_to_inverse_outline_color():

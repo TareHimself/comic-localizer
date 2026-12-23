@@ -25,6 +25,7 @@ from comic_localizer.core.plugin import (
     Translator,
     TranslatorResult,
 )
+from comic_localizer.core.typing import Polygon
 from comic_localizer.detection.yolo import YoloDetector
 from comic_localizer.drawing.horizontal import HorizontalDrawer
 from comic_localizer.drawing.polyglyph import (
@@ -35,7 +36,11 @@ from comic_localizer.drawing.polyglyph import (
 from comic_localizer.ocr.debug import DebugOCR
 from comic_localizer.pipelines.image_to_image import FrameSection, ImageToImagePipeline
 from comic_localizer.segmentation.yolo import YoloSegmenter
-from comic_localizer.utils import find_best_font_size, natural_sort_key
+from comic_localizer.utils import (
+    find_best_font_size,
+    largest_rectangle_inside,
+    natural_sort_key,
+)
 from numpy.typing import NDArray
 
 Image = NDArray[np.uint8]
@@ -72,14 +77,13 @@ KNOWN_DIFFERENCES = """\
 - `HorizontalDrawer` adds the outline once per letter when it estimates a line's width, so it breaks lines earlier.
 - `HorizontalDrawer` splits a word at most once, so a long word gets a small font size.
 - `HorizontalDrawer` ignores the empty space above the letters, so its text sits lower.
-- `HorizontalDrawer` blends the edges of letters twice, once itself and once in the pipeline.
 - `HorizontalDrawer` tries whole font sizes only.
 """
 
 
 @dataclass(frozen=True)
 class DrawerInput:
-    frames: list[Image]
+    polygons: list[Polygon]
     translations: list[TranslatorResult]
     colors: list[ColorDetectionResult]
 
@@ -139,12 +143,12 @@ class InputRecorder(Drawer):
     @override
     async def draw(
         self,
-        frames: list[Image],
+        polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
     ) -> list[tuple[Image, Image]]:
-        self.recorded = DrawerInput(frames, translations, colors)
-        return [(frame, np.zeros(frame.shape[:2], np.uint8)) for frame in frames]
+        self.recorded = DrawerInput(polygons, translations, colors)
+        return await super().draw(polygons, translations, colors)
 
 
 class PagePreparation(ImageToImagePipeline):
@@ -206,14 +210,14 @@ def put_on_page(page: PreparedPage, drawn: list[tuple[Image, Image]]) -> Image:
             section.mask,
             section.text,
             section.bbox,
-            section.draw_section,
+            section.polygon,
             section.draw_bbox,
         )
 
     ImageToImagePipeline().composite_drawn_sections(
         [
-            (on_result(section), frame, mask)
-            for section, (frame, mask) in zip(page.sections, drawn, strict=True)
+            (on_result(section), picture, mask)
+            for section, (picture, mask) in zip(page.sections, drawn, strict=True)
         ]
     )
     return result
@@ -238,7 +242,7 @@ def save_side_by_side(path: Path, horizontal: Image, polyglyph: Image) -> None:
 
 async def time_drawing(drawer: Drawer, given: DrawerInput) -> float:
     start = time.perf_counter()
-    await drawer.draw(given.frames, given.translations, given.colors)
+    await drawer.draw(given.polygons, given.translations, given.colors)
     return (time.perf_counter() - start) * 1000
 
 
@@ -259,15 +263,21 @@ async def time_both(
     return median(first for first, _ in rounds), median(second for _, second in rounds)
 
 
+def rectangle_size(polygon: Polygon) -> tuple[int, int]:
+    """Width and height of the rectangle that both drawers fit the text into"""
+    x1, y1, x2, y2 = map(int, largest_rectangle_inside(polygon))
+    return x2 - x1, y2 - y1
+
+
 def horizontal_font_size(
     drawer: HorizontalDrawer,
     font: Path,
-    frame: Image,
+    area: tuple[int, int],
     translation: TranslatorResult,
     color: ColorDetectionResult,
 ) -> FontSize:
     """Repeats the search in HorizontalDrawer.draw_text, which does not report its result"""
-    height, width = frame.shape[:2]
+    width, height = area
     fit = find_best_font_size(
         translation.text,
         str(font),
@@ -313,7 +323,7 @@ class Comparison:
 
     async def compare(self, page: PreparedPage) -> ComparedPage:
         given = page.drawer_input
-        inputs = (given.frames, given.translations, given.colors)
+        inputs = (given.polygons, given.translations, given.colors)
         save_side_by_side(
             self.output / f"{page.name}.png",
             put_on_page(page, await self.horizontal.draw(*inputs)),
@@ -328,20 +338,21 @@ class Comparison:
 
     def compare_texts(self, given: DrawerInput) -> list[ComparedText]:
         drawn = self.polyglyph.draw_texts(
-            given.frames, given.translations, given.colors
+            given.polygons, given.translations, given.colors
         )
+        areas = [rectangle_size(polygon) for polygon in given.polygons]
         return [
             ComparedText(
                 translation.text,
-                f"{frame.shape[1]}x{frame.shape[0]}",
+                f"{area[0]}x{area[1]}",
                 horizontal_font_size(
-                    self.horizontal, self.font, frame, translation, color
+                    self.horizontal, self.font, area, translation, color
                 ),
                 polyglyph_font_size(text),
                 describe_problem(text),
             )
-            for frame, translation, color, text in zip(
-                given.frames, given.translations, given.colors, drawn, strict=True
+            for area, translation, color, text in zip(
+                areas, given.translations, given.colors, drawn, strict=True
             )
         ]
 

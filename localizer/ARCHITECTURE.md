@@ -68,7 +68,7 @@ implementation and an async `__call__` entry point:
 | `ColorDetector` | `(text, cleaned, original) -> list[ColorDetectionResult]`                        | Text + outline RGB color to draw with |
 | `OCR`           | `(batch of cropped sections) -> list[OcrResult]`                                 | Extracted text + detected language per section |
 | `Translator`    | `(batch of OcrResult) -> list[TranslatorResult]`                                 | Translated text + target language per section |
-| `Drawer`        | `(frames, translations, colors) -> list[(drawn_image, drawn_mask)]`               | Rendered translated text plus an alpha mask for compositing |
+| `Drawer`        | `(polygons, translations, colors) -> list[(drawn_image, drawn_mask)]`             | Rendered translated text plus an alpha mask for compositing |
 
 `construct_plugin(cls, arguments)` (also in `core/plugin.py`) takes a plugin
 class and a `dict` of raw argument values, matches them against
@@ -137,9 +137,11 @@ internal dataclasses carry state through the pipeline:
   detections and (once computed) segments.
 - `FrameSection` — one detected region within a frame: the raw crop, the
   cleaned crop, the inpainted-mask-only crop fed to OCR (`text`), the mask
-  crop, and a separately-computed tighter `draw_bbox`/`draw_section` used for
-  laying out the translated text (via `compute_draw_bbox`, which shrinks the
-  drawing area to the actual bright content inside the detection box).
+  crop, and the bubble's `polygon` (via `find_bubble_polygon`) with
+  `draw_bbox`, its place on the page. A drawer gets only the polygon, moved so
+  that its smallest x and y are 0, and returns a picture and a mask of the
+  polygon's size. A drawer that needs a rectangle calls
+  `largest_rectangle_inside`.
 
 ### `CbzPipeline` (`pipelines/cbz.py`)
 
@@ -165,7 +167,7 @@ flowchart TD
     F --> G["clean_frames_using_masks_and_detections\ncomposite cleaned pixels only inside\nmask ∩ detection boxes"]
     G --> H{"OCR plugin is the\nno-op default class?"}
     H -- Yes --> CLEANONLY["Return cleaned frame\n(clean-only mode, no translation)"]
-    H -- No --> I["extract_detected_sections_batched\nper detection: raw crop, cleaned crop,\nmask crop, inpainted-text-only crop, draw_bbox"]
+    H -- No --> I["extract_detected_sections_batched\nper detection: raw crop, cleaned crop,\nmask crop, inpainted-text-only crop, bubble polygon"]
     I --> J["OCR(section.text for each section)"]
     J --> K{"OCR text\nnon-empty?"}
     K -- No --> DROP["Drop section\n(cleaned background is kept as-is)"]
@@ -173,7 +175,7 @@ flowchart TD
     L --> M{"Translation\nnon-empty?"}
     M -- No --> DROP
     M -- Yes --> N["ColorDetector(text, cleaned_section, section)\n-> text + outline color"]
-    N --> O["Drawer.draw(draw_section, translation, color)\n-> (drawn_image, drawn_alpha_mask)"]
+    N --> O["Drawer.draw(polygon, translation, color)\n-> (drawn_image, drawn_alpha_mask)"]
     O --> P["composite_drawn_sections:\n1) paste cleaned_section into section\n2) alpha-blend drawn text over draw_bbox\n   using drawn_alpha_mask"]
     P --> OUT["Final translated frame"]
 
