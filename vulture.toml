@@ -1,0 +1,23 @@
+[tool.vulture]
+paths = ["localizer/src", "cli"]
+exclude = ["*/.venv/*", "*/.local/*"]
+ignore_names = [
+    "disable_perf",
+    "enable_perf",
+    "exc",
+    "exc_tb",
+    "exc_type",
+    "exc_value",
+    "get_all",
+    "get_autocast",
+    "get_name",
+    "has_white",
+    "perf",
+    "Point",
+    "Rect",
+    "ret",
+    "tb",
+    "TextInBubble",
+    "Vector2",
+    "Vector2i",
+]

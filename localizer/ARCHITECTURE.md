@@ -206,3 +206,18 @@ module (e.g. `test_cbz_pipeline.py`, `test_patched_ai_cleaner.py`,
 `test_components.py` for OCR/translation/cleaning/drawing plugin behavior).
 Run them with `pytest` from `localizer/tests/` (a separate `uv`-managed venv
 from the main `localizer/` package).
+
+## Checks
+
+`.charter/config.json` lists every check. Run them from the project root.
+GitHub runs the same commands on each pull request.
+
+Failures from before the checks existed are recorded, so only new ones fail:
+
+| Check | Record | After you fix an old failure |
+|---|---|---|
+| types | `.basedpyright/baseline.json` | `uv run --locked --project localizer/tests basedpyright` |
+| lint, size | `ruff.toml` | Remove the rule or file from the list |
+| unused | `vulture.toml`, `[tool.deptry]` in each `pyproject.toml` | Remove the name from the list |
+
+The folder map is in `.charter/config.json` and in `.importlinter`. Change both.

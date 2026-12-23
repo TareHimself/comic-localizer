@@ -1,0 +1,79 @@
+target-version = "py312"
+extend-exclude = ["training", "**/.local"]
+
+[lint]
+select = [
+    "A", "ASYNC", "B", "BLE", "C4", "E", "ERA", "F", "FURB", "I", "N", "NPY",
+    "PERF", "PIE", "PTH", "RET", "RUF", "SIM", "UP", "W",
+]
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+"cli/main.py" = ["ASYNC240", "B905", "I001", "PTH100", "PTH103", "PTH112", "PTH118", "PTH119", "PTH208"]
+"localizer/src/comic_localizer/atlas_packing.py" = ["RUF005"]
+"localizer/src/comic_localizer/cleaning/all_white_cleaner.py" = ["B905", "I001", "RET504"]
+"localizer/src/comic_localizer/cleaning/deepfillv2.py" = ["B008", "I001"]
+"localizer/src/comic_localizer/cleaning/get.py" = ["I001", "UP035"]
+"localizer/src/comic_localizer/cleaning/lama.py" = ["B008", "I001"]
+"localizer/src/comic_localizer/cleaning/opencv.py" = ["B905", "I001"]
+"localizer/src/comic_localizer/cleaning/patched_ai_cleaner.py" = ["B008", "B905", "I001", "N812", "PERF401", "RET504"]
+"localizer/src/comic_localizer/color_detection/basic.py" = ["N806", "RET504", "RUF059"]
+"localizer/src/comic_localizer/color_detection/get.py" = ["I001", "UP035"]
+"localizer/src/comic_localizer/color_detection/openai.py" = ["ERA001", "I001", "RET505", "RUF012", "UP045"]
+"localizer/src/comic_localizer/core/plugin.py" = ["A002", "ERA001", "I001", "RUF012", "UP006", "UP035", "UP045"]
+"localizer/src/comic_localizer/core/typing.py" = ["ERA001", "I001", "UP040"]
+"localizer/src/comic_localizer/detection/get.py" = ["I001", "UP035"]
+"localizer/src/comic_localizer/detection/yolo.py" = ["B008", "B905", "I001"]
+"localizer/src/comic_localizer/drawing/get.py" = ["I001", "UP035"]
+"localizer/src/comic_localizer/drawing/horizontal.py" = ["B008", "B905", "ERA001", "I001", "RUF059", "UP045"]
+"localizer/src/comic_localizer/get.py" = ["I001", "PTH123", "SIM118", "UP006", "UP015", "UP035"]
+"localizer/src/comic_localizer/ocr/debug.py" = ["B008", "I001"]
+"localizer/src/comic_localizer/ocr/get.py" = ["I001", "UP035"]
+"localizer/src/comic_localizer/ocr/google_cloud.py" = ["B905", "I001"]
+"localizer/src/comic_localizer/ocr/huggingface.py" = ["B008", "I001"]
+"localizer/src/comic_localizer/ocr/manga_ocr.py" = ["B008", "I001", "RET504"]
+"localizer/src/comic_localizer/ocr/minstral.py" = ["B905", "I001", "PERF401", "UP045"]
+"localizer/src/comic_localizer/ocr/openai.py" = ["ERA001", "I001", "RUF012", "UP045"]
+"localizer/src/comic_localizer/pipelines/cbz.py" = ["ASYNC240", "B905", "ERA001", "I001", "PTH100", "PTH103", "PTH118", "PTH120"]
+"localizer/src/comic_localizer/pipelines/image_to_image.py" = ["B008", "B905", "C901", "ERA001", "I001"]
+"localizer/src/comic_localizer/segmentation/get.py" = ["I001", "UP035"]
+"localizer/src/comic_localizer/segmentation/text_mask.py" = ["B008", "B905", "PTH123", "RUF005"]
+"localizer/src/comic_localizer/segmentation/yolo.py" = ["B008", "B905", "I001"]
+"localizer/src/comic_localizer/translation/ctranslate.py" = ["B008", "I001", "PTH112"]
+"localizer/src/comic_localizer/translation/debug.py" = ["B008", "I001"]
+"localizer/src/comic_localizer/translation/deepl.py" = ["I001"]
+"localizer/src/comic_localizer/translation/get.py" = ["I001", "UP035"]
+"localizer/src/comic_localizer/translation/huggingface.py" = ["B008", "ERA001", "I001", "RET504"]
+"localizer/src/comic_localizer/translation/openai.py" = ["B905", "ERA001", "I001", "RUF012"]
+"localizer/src/comic_localizer/translation/pipe.py" = ["I001"]
+"localizer/src/comic_localizer/utils.py" = ["C901", "I001", "N806", "PERF401", "RET504", "RET505", "RUF046", "RUF059", "UP011", "UP035", "UP045", "UP047"]
+"localizer/src/main.py" = ["I001"]
+"localizer/tests/src/test_cbz_pipeline.py" = ["I001", "PTH119"]
+"localizer/tests/src/test_components.py" = ["B905", "I001"]
+"localizer/tests/src/test_core_plugin.py" = ["I001"]
+"localizer/tests/src/test_ctranslate_translator.py" = ["I001", "RUF012"]
+"localizer/tests/src/test_google_cloud_ocr.py" = ["I001"]
+"localizer/tests/src/test_huggingface_translator.py" = ["F401", "I001"]
+"localizer/tests/src/test_image_to_image_pipeline.py" = ["I001"]
+"localizer/tests/src/test_openai_ocr.py" = ["I001"]
+"localizer/tests/src/test_patched_ai_cleaner.py" = ["I001", "N805"]
+"localizer/tests/src/test_registry_and_factory.py" = ["I001"]
+"localizer/tests/src/test_translation_openai.py" = ["I001"]
+"localizer/tests/src/test_utils.py" = ["I001"]
+"ui/gradio_app.py" = ["B905", "ERA001", "I001", "N814", "PTH118", "PTH123", "RUF005"]
+
+[format]
+exclude = [
+    "localizer/src/comic_localizer/atlas_packing.py",
+    "localizer/src/comic_localizer/cleaning/patched_ai_cleaner.py",
+    "localizer/src/comic_localizer/core/plugin.py",
+    "localizer/src/comic_localizer/ocr/google_cloud.py",
+    "localizer/src/comic_localizer/ocr/openai.py",
+    "localizer/src/comic_localizer/segmentation/text_mask.py",
+    "localizer/src/comic_localizer/translation/deepl.py",
+    "localizer/src/comic_localizer/utils.py",
+    "localizer/tests/src/test_ctranslate_translator.py",
+    "localizer/tests/src/test_huggingface_translator.py",
+    "localizer/tests/src/test_patched_ai_cleaner.py",
+    "ui/gradio_app.py",
+]

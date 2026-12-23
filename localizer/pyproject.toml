@@ -38,3 +38,22 @@ dependencies = [
     "unidic-lite>=1.0.8",
 ]
 
+
+[tool.deptry]
+known_first_party = ["comic_localizer"]
+extend_exclude = ["localizer/tests"]
+
+[tool.deptry.per_rule_ignores]
+DEP002 = [
+    "accelerate",
+    "easyocr",
+    "einops",
+    "fugashi",
+    "hf-xet",
+    "language-data",
+    "protobuf",
+    "sacremoses",
+    "sentencepiece",
+    "unidic-lite",
+]
+DEP003 = ["torch"]
