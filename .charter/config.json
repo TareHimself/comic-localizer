@@ -1,0 +1,186 @@
+{
+  "commands": {
+    "build": "uv build --wheel localizer",
+    "types": "uv run --locked --project localizer/tests basedpyright --baselinemode=lock",
+    "lint": "uv run --locked --project localizer/tests ruff check localizer cli ui && uv run --locked --project localizer/tests ruff format --check localizer cli ui && uv run --locked --project localizer/tests lint-imports",
+    "unused": "uv run --locked --project localizer/tests vulture --config vulture.toml && uv run --locked --project localizer/tests deptry localizer --config localizer/pyproject.toml && uv run --locked --project localizer/tests deptry cli --config cli/pyproject.toml",
+    "size": "uv run --locked --project localizer/tests ruff check --select C901,PLR0915 localizer cli ui",
+    "test": "uv run --locked --project localizer/tests pytest localizer/tests",
+    "story": "uv run --locked --project localizer/tests pytest \"{file}::{name}\""
+  },
+  "folders": [
+    {
+      "path": "localizer/src/comic_localizer/core",
+      "holds": "plugin base classes and shared types",
+      "names": [
+        "comic_localizer.core"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/detection",
+      "holds": "Detector plugins: find text boxes",
+      "names": [
+        "comic_localizer.detection"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/segmentation",
+      "holds": "Segmenter plugins: find the exact text shapes",
+      "names": [
+        "comic_localizer.segmentation"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/cleaning",
+      "holds": "Cleaner plugins: remove the original text",
+      "names": [
+        "comic_localizer.cleaning"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/color_detection",
+      "holds": "ColorDetector plugins: pick text and outline colors",
+      "names": [
+        "comic_localizer.color_detection"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/ocr",
+      "holds": "OCR plugins: read text from an image",
+      "names": [
+        "comic_localizer.ocr"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/translation",
+      "holds": "Translator plugins: translate text",
+      "names": [
+        "comic_localizer.translation"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/drawing",
+      "holds": "Drawer plugins: draw translated text",
+      "names": [
+        "comic_localizer.drawing"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer/pipelines",
+      "holds": "run the stages on images and archives",
+      "names": [
+        "comic_localizer.pipelines"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "localizer/src/comic_localizer",
+      "holds": "plugin registry, config loading and shared helpers",
+      "names": [
+        "comic_localizer"
+      ],
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer/detection",
+        "localizer/src/comic_localizer/segmentation",
+        "localizer/src/comic_localizer/cleaning",
+        "localizer/src/comic_localizer/color_detection",
+        "localizer/src/comic_localizer/ocr",
+        "localizer/src/comic_localizer/translation",
+        "localizer/src/comic_localizer/drawing",
+        "localizer/src/comic_localizer/pipelines"
+      ]
+    },
+    {
+      "path": "localizer/src",
+      "holds": "example script",
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer/detection",
+        "localizer/src/comic_localizer/segmentation",
+        "localizer/src/comic_localizer/cleaning",
+        "localizer/src/comic_localizer/color_detection",
+        "localizer/src/comic_localizer/ocr",
+        "localizer/src/comic_localizer/translation",
+        "localizer/src/comic_localizer/drawing",
+        "localizer/src/comic_localizer/pipelines",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "cli",
+      "holds": "command line app",
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer/detection",
+        "localizer/src/comic_localizer/segmentation",
+        "localizer/src/comic_localizer/cleaning",
+        "localizer/src/comic_localizer/color_detection",
+        "localizer/src/comic_localizer/ocr",
+        "localizer/src/comic_localizer/translation",
+        "localizer/src/comic_localizer/drawing",
+        "localizer/src/comic_localizer/pipelines",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "ui",
+      "holds": "Gradio app",
+      "mayImport": [
+        "localizer/src/comic_localizer/core",
+        "localizer/src/comic_localizer/detection",
+        "localizer/src/comic_localizer/segmentation",
+        "localizer/src/comic_localizer/cleaning",
+        "localizer/src/comic_localizer/color_detection",
+        "localizer/src/comic_localizer/ocr",
+        "localizer/src/comic_localizer/translation",
+        "localizer/src/comic_localizer/drawing",
+        "localizer/src/comic_localizer/pipelines",
+        "localizer/src/comic_localizer"
+      ]
+    },
+    {
+      "path": "training",
+      "holds": "model training, separate from the product",
+      "mayImport": []
+    }
+  ],
+  "importsCheckedBy": "lint",
+  "testPaths": [
+    "localizer/tests"
+  ]
+}

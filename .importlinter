@@ -1,0 +1,133 @@
+[importlinter]
+root_packages =
+    comic_localizer
+    comic_localizer.cleaning
+    comic_localizer.detection
+    comic_localizer.ocr
+
+[importlinter:contract:core]
+name = core imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.core
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.color_detection
+    comic_localizer.detection
+    comic_localizer.drawing
+    comic_localizer.ocr
+    comic_localizer.segmentation
+    comic_localizer.translation
+    comic_localizer.pipelines
+
+[importlinter:contract:pipelines]
+name = pipelines imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.pipelines
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.color_detection
+    comic_localizer.detection
+    comic_localizer.drawing
+    comic_localizer.ocr
+    comic_localizer.segmentation
+    comic_localizer.translation
+
+[importlinter:contract:cleaning]
+name = cleaning imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.cleaning
+forbidden_modules =
+    comic_localizer.color_detection
+    comic_localizer.detection
+    comic_localizer.drawing
+    comic_localizer.ocr
+    comic_localizer.segmentation
+    comic_localizer.translation
+    comic_localizer.pipelines
+
+[importlinter:contract:color_detection]
+name = color_detection imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.color_detection
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.detection
+    comic_localizer.drawing
+    comic_localizer.ocr
+    comic_localizer.segmentation
+    comic_localizer.translation
+    comic_localizer.pipelines
+
+[importlinter:contract:detection]
+name = detection imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.detection
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.color_detection
+    comic_localizer.drawing
+    comic_localizer.ocr
+    comic_localizer.segmentation
+    comic_localizer.translation
+    comic_localizer.pipelines
+
+[importlinter:contract:drawing]
+name = drawing imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.drawing
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.color_detection
+    comic_localizer.detection
+    comic_localizer.ocr
+    comic_localizer.segmentation
+    comic_localizer.translation
+    comic_localizer.pipelines
+
+[importlinter:contract:ocr]
+name = ocr imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.ocr
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.color_detection
+    comic_localizer.detection
+    comic_localizer.drawing
+    comic_localizer.segmentation
+    comic_localizer.translation
+    comic_localizer.pipelines
+
+[importlinter:contract:segmentation]
+name = segmentation imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.segmentation
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.color_detection
+    comic_localizer.detection
+    comic_localizer.drawing
+    comic_localizer.ocr
+    comic_localizer.translation
+    comic_localizer.pipelines
+
+[importlinter:contract:translation]
+name = translation imports only the folders it may
+type = forbidden
+allow_indirect_imports = True
+source_modules = comic_localizer.translation
+forbidden_modules =
+    comic_localizer.cleaning
+    comic_localizer.color_detection
+    comic_localizer.detection
+    comic_localizer.drawing
+    comic_localizer.ocr
+    comic_localizer.segmentation
+    comic_localizer.pipelines

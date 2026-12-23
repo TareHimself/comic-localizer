@@ -1,0 +1,50 @@
+name: Checks
+
+on:
+  push:
+    branches:
+      - "master"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: build
+        if: ${{ !cancelled() }}
+        run: uv build --wheel localizer
+
+      - name: types
+        if: ${{ !cancelled() }}
+        run: uv run --locked --project localizer/tests basedpyright --baselinemode=lock
+
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: uv run --locked --project localizer/tests ruff check localizer cli ui && uv run --locked --project localizer/tests ruff format --check localizer cli ui && uv run --locked --project localizer/tests lint-imports
+
+      - name: unused
+        if: ${{ !cancelled() }}
+        run: uv run --locked --project localizer/tests vulture --config vulture.toml && uv run --locked --project localizer/tests deptry localizer --config localizer/pyproject.toml && uv run --locked --project localizer/tests deptry cli --config cli/pyproject.toml
+
+      - name: size
+        if: ${{ !cancelled() }}
+        run: uv run --locked --project localizer/tests ruff check --select C901,PLR0915 localizer cli ui
+
+      - name: test
+        if: ${{ !cancelled() }}
+        run: uv run --locked --project localizer/tests pytest localizer/tests
