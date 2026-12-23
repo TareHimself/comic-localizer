@@ -28,7 +28,7 @@ uv sync --extra polyglyph
 
 The same command works in `cli` and `ui`. Without the extra, the drawer is not offered.
 
-It takes the arguments of `HorizontalDrawer`, plus `outline_percent`. A text that does not fit is left out. A letter the font does not have is removed (a dash becomes a space). Both give a warning. In code, `draw_texts` returns the result and the removed letters of each text.
+It fits the text into the shape of the bubble, and `margin` is the distance to the bubble's edge. `HorizontalDrawer` uses the largest rectangle inside the bubble. The arguments are the same, plus `outline_percent`. A text that does not fit is left out. A letter the font does not have is removed (a dash becomes a space). Both give a warning. In code, `draw_texts` returns the result and the removed letters of each text.
 
 ### Compare it with `HorizontalDrawer`
 Run from the project root. It needs a folder of pages, a font and the YOLO models.

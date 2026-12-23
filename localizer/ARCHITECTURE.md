@@ -141,7 +141,9 @@ internal dataclasses carry state through the pipeline:
   `draw_bbox`, its place on the page. A drawer gets only the polygon, moved so
   that its smallest x and y are 0, and returns a picture and a mask of the
   polygon's size. A drawer that needs a rectangle calls
-  `largest_rectangle_inside`.
+  `largest_rectangle_inside`. Before drawing, `cut_shared_areas` cuts the area
+  that two polygons of a page share down its middle, so joined bubbles do not
+  get text on top of each other. A polygon inside another one stays whole.
 
 ### `CbzPipeline` (`pipelines/cbz.py`)
 
@@ -175,7 +177,8 @@ flowchart TD
     L --> M{"Translation\nnon-empty?"}
     M -- No --> DROP
     M -- Yes --> N["ColorDetector(text, cleaned_section, section)\n-> text + outline color"]
-    N --> O["Drawer.draw(polygon, translation, color)\n-> (drawn_image, drawn_alpha_mask)"]
+    N --> N2["keep_polygons_apart_batched\nper page: cut the area that two\npolygons share down its middle"]
+    N2 --> O["Drawer.draw(polygon, translation, color)\n-> (drawn_image, drawn_alpha_mask)"]
     O --> P["composite_drawn_sections:\n1) paste cleaned_section into section\n2) alpha-blend drawn text over draw_bbox\n   using drawn_alpha_mask"]
     P --> OUT["Final translated frame"]
 

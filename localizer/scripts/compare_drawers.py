@@ -34,12 +34,17 @@ from comic_localizer.drawing.polyglyph import (
     describe_problem,
 )
 from comic_localizer.ocr.debug import DebugOCR
-from comic_localizer.pipelines.image_to_image import FrameSection, ImageToImagePipeline
+from comic_localizer.pipelines.image_to_image import (
+    FrameSection,
+    ImageToImagePipeline,
+    describe_size,
+)
 from comic_localizer.segmentation.yolo import YoloSegmenter
 from comic_localizer.utils import (
     find_best_font_size,
     largest_rectangle_inside,
     natural_sort_key,
+    polygon_size,
 )
 from numpy.typing import NDArray
 
@@ -71,6 +76,7 @@ LINES = [
 KNOWN_DIFFERENCES = """\
 ## Why the drawers differ
 
+- `HorizontalDrawer` fits the text into the largest rectangle inside the bubble. `PolyglyphDrawer` fills the shape of the bubble.
 - `HorizontalDrawer` draws a placeholder for a letter the font does not have. `PolyglyphDrawer` removes the letter and reports it.
 - `HorizontalDrawer` leaves out a text that does not fit without a message.
 - `HorizontalDrawer` takes the line height from the letters in the line. Polyglyph takes it from the font, so its lines are further apart.
@@ -264,7 +270,7 @@ async def time_both(
 
 
 def rectangle_size(polygon: Polygon) -> tuple[int, int]:
-    """Width and height of the rectangle that both drawers fit the text into"""
+    """Width and height of the rectangle that HorizontalDrawer fits the text into"""
     x1, y1, x2, y2 = map(int, largest_rectangle_inside(polygon))
     return x2 - x1, y2 - y1
 
@@ -272,12 +278,12 @@ def rectangle_size(polygon: Polygon) -> tuple[int, int]:
 def horizontal_font_size(
     drawer: HorizontalDrawer,
     font: Path,
-    area: tuple[int, int],
+    rectangle: tuple[int, int],
     translation: TranslatorResult,
     color: ColorDetectionResult,
 ) -> FontSize:
     """Repeats the search in HorizontalDrawer.draw_text, which does not report its result"""
-    width, height = area
+    width, height = rectangle
     fit = find_best_font_size(
         translation.text,
         str(font),
@@ -340,19 +346,22 @@ class Comparison:
         drawn = self.polyglyph.draw_texts(
             given.polygons, given.translations, given.colors
         )
-        areas = [rectangle_size(polygon) for polygon in given.polygons]
         return [
             ComparedText(
                 translation.text,
-                f"{area[0]}x{area[1]}",
+                describe_size(polygon_size(polygon)),
                 horizontal_font_size(
-                    self.horizontal, self.font, area, translation, color
+                    self.horizontal,
+                    self.font,
+                    rectangle_size(polygon),
+                    translation,
+                    color,
                 ),
                 polyglyph_font_size(text),
                 describe_problem(text),
             )
-            for area, translation, color, text in zip(
-                areas, given.translations, given.colors, drawn, strict=True
+            for polygon, translation, color, text in zip(
+                given.polygons, given.translations, given.colors, drawn, strict=True
             )
         ]
 
@@ -427,7 +436,7 @@ def write_report(pages: list[ComparedPage], pages_without_text: list[str]) -> st
         ],
     )
     missed = table(
-        ["Page", "Text", "Area", "HorizontalDrawer", "PolyglyphDrawer"],
+        ["Page", "Text", "Bubble", "HorizontalDrawer", "PolyglyphDrawer"],
         [
             [
                 page.name,

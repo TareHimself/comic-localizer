@@ -1,11 +1,13 @@
 import colorsys
 from contextlib import nullcontext
+from itertools import combinations
 import cv2
 import langcodes
 import numba as nb
 import torch
 import numpy as np
 import pyphen
+from numpy.typing import NDArray
 from more_itertools import split_when
 from typing import Awaitable, Callable, Optional, ParamSpec, TypeVar, overload
 from lingua import Language
@@ -20,6 +22,7 @@ R = TypeVar("R")
 _perf_enabled = False
 
 OUTLINE_SEARCH_SIZE = 256
+SLIVER_SHARE = 1 / 32
 
 
 class PerfContext:
@@ -603,11 +606,103 @@ def find_bubble_polygon(section: np.ndarray) -> Polygon:
     return np.where(outline == last, end, np.clip(points, 0, end)).astype(np.int32)
 
 
+def fill_polygon(polygon: Polygon, size: tuple[int, int]) -> NDArray[np.bool_]:
+    shape = np.zeros(size, np.uint8)
+    cv2.fillPoly(shape, [polygon], (1,))
+    return shape > 0
+
+
+def cut_shared_areas(polygons: list[Polygon]) -> list[Polygon]:
+    """Cuts the area that two polygons of a page share down its middle.
+
+    A polygon that lies inside another one has no middle to cut, so both stay whole.
+    """
+    lost: dict[int, list[Polygon]] = {}
+    for first, second in combinations(range(len(polygons)), 2):
+        for index, points in zip(
+            (first, second),
+            _points_to_give_up(polygons[first], polygons[second]),
+            strict=True,
+        ):
+            if len(points):
+                lost.setdefault(index, []).append(points)
+    return [
+        _without_points(polygon, np.concatenate(lost[index]))
+        if index in lost
+        else polygon
+        for index, polygon in enumerate(polygons)
+    ]
+
+
+def _points_to_give_up(first: Polygon, second: Polygon) -> tuple[Polygon, Polygon]:
+    """The shared points that are nearer to the other polygon's own part"""
+    nothing = np.empty((0, 2), np.int32)
+    starts = np.array([first.min(axis=0), second.min(axis=0)])
+    ends = np.array([first.max(axis=0), second.max(axis=0)])
+    if (starts.max(axis=0) > ends.min(axis=0)).any():
+        return nothing, nothing
+
+    corner = starts.min(axis=0)
+    size = polygon_size(np.concatenate([first, second]) - corner)
+    first_shape = fill_polygon(first - corner, size)
+    second_shape = fill_polygon(second - corner, size)
+    shared = first_shape & second_shape
+    sliver = round(int((ends - starts + 1).min()) * SLIVER_SHARE)
+    first_own = _without_slivers(first_shape & ~shared, sliver)
+    second_own = _without_slivers(second_shape & ~shared, sliver)
+    if not (shared.any() and first_own.any() and second_own.any()):
+        return nothing, nothing
+
+    nearer_to_second = _distance_to(second_own) < _distance_to(first_own)
+    return (
+        _points_of(shared & nearer_to_second) + corner,
+        _points_of(shared & ~nearer_to_second) + corner,
+    )
+
+
+def _without_slivers(shape: NDArray[np.bool_], width: int) -> NDArray[np.bool_]:
+    """Two outlines of the same bubble differ by thin slivers, which are no part of their own"""
+    kernel = np.ones((width + 1, width + 1), np.uint8)
+    opened = cv2.morphologyEx(
+        shape.astype(np.uint8),
+        cv2.MORPH_OPEN,
+        kernel,
+        borderType=cv2.BORDER_CONSTANT,
+        borderValue=(0,),
+    )
+    return opened > 0
+
+
+def _distance_to(shape: NDArray[np.bool_]) -> NDArray[np.float32]:
+    outside = (~shape).astype(np.uint8)
+    return cv2.distanceTransform(outside, cv2.DIST_L2, cv2.DIST_MASK_5).astype(
+        np.float32
+    )
+
+
+def _points_of(shape: NDArray[np.bool_]) -> Polygon:
+    ys, xs = np.nonzero(shape)
+    return np.column_stack([xs, ys]).astype(np.int32)
+
+
+def _without_points(polygon: Polygon, points: Polygon) -> Polygon:
+    corner = polygon.min(axis=0)
+    shape = fill_polygon(polygon - corner, polygon_size(polygon - corner))
+    xs, ys = (points - corner).T
+    shape[ys, xs] = False
+    contours, _ = cv2.findContours(
+        shape.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
+    outlines = [contour.reshape(-1, 2) for contour in contours if len(contour) >= 3]
+    if not outlines:
+        return polygon
+    return max(outlines, key=cv2.contourArea).astype(np.int32) + corner
+
+
 def largest_rectangle_inside(polygon: Polygon) -> Vector4i:
     """Returns [x1, y1, x2, y2], where x2 and y2 are just past the rectangle"""
-    shape = np.zeros(polygon_size(polygon), np.uint8)
-    cv2.fillPoly(shape, [polygon], (1,))
-    x, y, width, height = maximal_rectangle(shape > 0)
+    shape = fill_polygon(polygon, polygon_size(polygon))
+    x, y, width, height = maximal_rectangle(shape)
     return np.array([x, y, x + width, y + height], np.int32)
 
 

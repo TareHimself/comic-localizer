@@ -15,7 +15,12 @@ import numpy as np
 import cv2
 import asyncio
 from comic_localizer.core.typing import Polygon, Vector4i
-from comic_localizer.utils import find_bubble_polygon, perf_async, polygon_size
+from comic_localizer.utils import (
+    cut_shared_areas,
+    find_bubble_polygon,
+    perf_async,
+    polygon_size,
+)
 
 
 class FrameSection:
@@ -54,6 +59,14 @@ class TranslatableFrame:
         self.frame = frame
         self.detections = detections
         self.segments = segments
+
+
+def place_on_page(outline: Polygon) -> tuple[Polygon, Vector4i]:
+    """Moves an outline in page pixels to 0, 0 and returns it with its box on the page"""
+    x, y = outline.min(axis=0)
+    polygon = outline - outline.min(axis=0)
+    height, width = polygon_size(polygon)
+    return polygon, np.array([x, y, x + width, y + height], np.int32)
 
 
 def describe_size(shape: tuple[int, ...]) -> str:
@@ -108,10 +121,9 @@ class ImageToImagePipeline(Pipeline):
         for result in detection:
             x1, y1, x2, y2 = result.bbox
             outline = find_bubble_polygon(cleaned_frame[y1:y2, x1:x2])
-            offset = outline.min(axis=0)
-            polygon = outline - offset
-            height, width = polygon_size(polygon)
-            draw_x, draw_y = np.array([x1, y1]) + offset
+            polygon, draw_bbox = place_on_page(
+                outline + np.array([x1, y1], outline.dtype)
+            )
 
             sections.append(
                 FrameSection(
@@ -123,9 +135,7 @@ class ImageToImagePipeline(Pipeline):
                     text_only[y1:y2, x1:x2],
                     result.bbox.copy(),
                     polygon,
-                    np.array(
-                        [draw_x, draw_y, draw_x + width, draw_y + height], np.int32
-                    ),
+                    draw_bbox,
                 )
             )
 
@@ -190,6 +200,23 @@ class ImageToImagePipeline(Pipeline):
             *[
                 asyncio.to_thread(self.clean_frame_using_masks_and_detections, *args)
                 for args in zip(frames, cleaned_frames, masks, detections)
+            ]
+        )
+
+    def keep_polygons_apart(self, sections: list[FrameSection]):
+        outlines = [section.polygon + section.draw_bbox[:2] for section in sections]
+        for section, outline in zip(sections, cut_shared_areas(outlines), strict=True):
+            section.polygon, section.draw_bbox = place_on_page(outline)
+
+    @perf_async
+    async def keep_polygons_apart_batched(self, sections: list[FrameSection]):
+        pages: dict[int, list[FrameSection]] = {}
+        for section in sections:
+            pages.setdefault(section.source_index, []).append(section)
+        await asyncio.gather(
+            *[
+                asyncio.to_thread(self.keep_polygons_apart, page_sections)
+                for page_sections in pages.values()
             ]
         )
 
@@ -350,6 +377,8 @@ class ImageToImagePipeline(Pipeline):
                     [x.cleaned_section for x in sections],
                     [x.section for x in sections],
                 )
+
+                await self.keep_polygons_apart_batched(sections)
 
                 drawn_results = await self.drawer(
                     [section.polygon for section in sections],
