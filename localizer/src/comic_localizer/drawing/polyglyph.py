@@ -7,6 +7,7 @@ from itertools import accumulate
 from pathlib import Path
 from typing import override
 
+import cv2
 import numpy as np
 import polyglyph as pg
 from numpy.typing import NDArray
@@ -125,11 +126,9 @@ class PolyglyphDrawer(Drawer):
         ]
 
     def _text_area(self, item: PlacedText) -> pg.TextArea:
-        x1, y1, x2, y2 = map(int, largest_rectangle_inside(item.polygon))
-        top, bottom = item.top + y1, item.top + y2
         color = item.color
         return pg.TextArea(
-            pg.Region.from_polygon([[x1, top], [x2, top], [x2, bottom], [x1, bottom]]),
+            pg.Region.from_polygon(_corners(item.polygon) + np.array([0, item.top])),
             item.text,
             self.font,
             self.options[color.outline_size > 0, item.splits_words],
@@ -149,14 +148,14 @@ class PolyglyphDrawer(Drawer):
         ):
             problem = describe_problem(text)
             if problem is not None:
-                x1, y1, x2, y2 = largest_rectangle_inside(polygon)
+                height, width = polygon_size(polygon)
                 logger.warning(
                     'PolyglyphDrawer: text %d of %d %s, area %dx%d: "%s"',
                     number,
                     len(drawn),
                     problem,
-                    x2 - x1,
-                    y2 - y1,
+                    width,
+                    height,
                     translation.text,
                 )
         return [(text.picture, text.mask) for text in drawn]
@@ -192,7 +191,7 @@ class PolyglyphDrawer(Drawer):
             IntPluginArgument(
                 id="margin",
                 name="Margin",
-                description="Space on each side of the text, in pixels",
+                description="Space between the text and the edge of the bubble, in pixels",
                 default=3,
             ),
             IntPluginArgument(
@@ -207,6 +206,14 @@ class PolyglyphDrawer(Drawer):
     @override
     def get_name() -> str:
         return "Polyglyph"
+
+
+def _corners(polygon: Polygon) -> NDArray[np.floating]:
+    """The polygon through its pixel centers. One without any area keeps its pixels instead."""
+    if cv2.contourArea(polygon) > 0:
+        return polygon + 0.5
+    x1, y1, x2, y2 = largest_rectangle_inside(polygon)
+    return np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], np.float64)
 
 
 def _missing_letters(result: pg.Layout | pg.DrawError) -> tuple[str, ...]:
