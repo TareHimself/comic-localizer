@@ -46,7 +46,6 @@ polyglyph = { git = "https://github.com/TareHimself/polyglyph", rev = "9ae131666
 
 [tool.deptry]
 known_first_party = ["comic_localizer"]
-extend_exclude = ["localizer/tests"]
 
 [tool.deptry.per_rule_ignores]
 DEP002 = [

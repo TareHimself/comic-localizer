@@ -1,0 +1,4 @@
+extend = "../ruff.toml"
+
+[lint.per-file-ignores]
+"main.py" = ["ASYNC240", "B905", "I001", "PTH100", "PTH103", "PTH112", "PTH118", "PTH119", "PTH208"]

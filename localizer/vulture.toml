@@ -1,7 +1,8 @@
 [tool.vulture]
-paths = ["localizer/src", "localizer/scripts", "cli"]
+paths = ["src", "scripts"]
 exclude = ["*/.venv/*", "*/.local/*"]
 ignore_names = [
+    "construct_image_to_image_pipeline_from_config",
     "disable_perf",
     "enable_perf",
     "exc",

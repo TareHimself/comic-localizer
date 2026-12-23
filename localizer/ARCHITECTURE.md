@@ -214,15 +214,21 @@ from the main `localizer/` package).
 
 ## Checks
 
-`.charter/config.json` lists every check. Run them from the project root.
-GitHub runs the same commands on each pull request.
+The root `.charter/config.json` lists the parts of the repository: `localizer`,
+`cli`, `ui` and `training`. Each part has its own `.charter/config.json` with its
+checks. Run them from the folder of the part. GitHub runs the same commands for
+every part on each pull request.
 
-Failures from before the checks existed are recorded, so only new ones fail:
+Failures from before the checks existed are recorded, so only new ones fail.
+Each record is in the folder of its part:
 
 | Check | Record | After you fix an old failure |
 |---|---|---|
-| types | `.basedpyright/baseline.json` | `uv run --locked --project localizer/tests basedpyright` |
+| types | `.basedpyright/baseline.json` | Run the types command without `--baselinemode=lock` |
 | lint, size | `ruff.toml` | Remove the rule or file from the list |
-| unused | `vulture.toml`, `[tool.deptry]` in each `pyproject.toml` | Remove the name from the list |
+| unused | `vulture.toml`, `[tool.deptry]` in `pyproject.toml` | Remove the name from the list |
 
-The folder map is in `.charter/config.json` and in `.importlinter`. Change both.
+The root `ruff.toml` holds the lint rules that all parts share.
+
+The folder map of `localizer` is in `localizer/.charter/config.json` and in
+`localizer/.importlinter`. Change both.

@@ -1,0 +1,36 @@
+{
+  "commands": {
+    "build": {
+      "missing": "training has no checks yet"
+    },
+    "types": {
+      "missing": "training has no checks yet"
+    },
+    "lint": {
+      "missing": "training has no checks yet"
+    },
+    "unused": {
+      "missing": "training has no checks yet"
+    },
+    "size": {
+      "missing": "training has no checks yet"
+    },
+    "test": {
+      "missing": "training has no checks yet"
+    },
+    "story": {
+      "missing": "training has no checks yet"
+    }
+  },
+  "folders": [
+    {
+      "path": ".",
+      "holds": "model training",
+      "mayImport": []
+    }
+  ],
+  "importsCheckedBy": {
+    "missing": "training has no checks yet"
+  },
+  "testPaths": []
+}

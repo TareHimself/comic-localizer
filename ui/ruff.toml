@@ -1,0 +1,9 @@
+extend = "../ruff.toml"
+
+[lint.per-file-ignores]
+"gradio_app.py" = ["B905", "ERA001", "I001", "N814", "PTH118", "PTH123", "RUF005"]
+
+[format]
+exclude = [
+    "gradio_app.py",
+]
