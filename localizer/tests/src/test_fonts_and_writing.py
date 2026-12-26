@@ -25,6 +25,7 @@ from fontTools.ttLib import TTFont
 
 FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
 TALL, SQUARE, WIDE = (220, 130), (160, 160), (130, 220)
+NEARLY_SQUARE = (136, 160)
 BLACK_TEXT = ColorDetectionResult(np.zeros(3, np.uint8), 1)
 
 JAPANESE = "ああいう時は先に言ってくれないと困るんだけどな"
@@ -157,21 +158,55 @@ def test_japanese_and_chinese_break_without_spaces(
     assert "".join(lines) == text
 
 
-@pytest.mark.parametrize(
-    ("size", "in_columns"), [(TALL, True), (SQUARE, True), (WIDE, False)]
-)
-@pytest.mark.parametrize(
+JAPANESE_AND_CHINESE = pytest.mark.parametrize(
     ("language", "text"), [("ja", JAPANESE), ("zh-CN", CHINESE), ("zh-TW", CHINESE)]
 )
-def test_automatic_columns_need_a_bubble_that_is_not_wider_than_tall(
-    language: str, text: str, size: tuple[int, int], in_columns: bool
+
+
+@pytest.mark.parametrize("size", [TALL, SQUARE, NEARLY_SQUARE])
+@JAPANESE_AND_CHINESE
+def test_automatic_uses_columns_from_85_percent_of_the_width(
+    language: str, text: str, size: tuple[int, int]
 ):
     drawn = draw_one(PolyglyphDrawer([FONT]), text, language, size)
 
-    assert is_in_columns(drawn) is in_columns
-    if in_columns:
-        first, *_, last = layout_of(drawn).lines
-        assert first.glyphs[0].x > last.glyphs[0].x
+    assert is_in_columns(drawn)
+    first, *_, last = layout_of(drawn).lines
+    assert first.glyphs[0].x > last.glyphs[0].x
+
+
+@pytest.mark.parametrize("size", [(135, 160), WIDE, (50, 160)])
+@JAPANESE_AND_CHINESE
+def test_automatic_uses_rows_in_flatter_bubbles(
+    language: str, text: str, size: tuple[int, int]
+):
+    drawn = draw_one(PolyglyphDrawer([FONT]), text, language, size)
+
+    assert not is_in_columns(drawn)
+
+
+@pytest.mark.parametrize(
+    "settings", [{"orientation": "rows"}, {"direction": "left_to_right"}]
+)
+@JAPANESE_AND_CHINESE
+def test_a_setting_keeps_rows_in_a_nearly_square_bubble(
+    language: str, text: str, settings: dict[str, str]
+):
+    drawer = PolyglyphDrawer([FONT], **settings)
+
+    assert not is_in_columns(draw_one(drawer, text, language, NEARLY_SQUARE))
+
+
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [("en", "Hello"), ("ko", KOREAN), ("ar", ARABIC), ("he", HEBREW)],
+)
+def test_other_languages_have_rows_in_a_nearly_square_bubble(
+    world_font: str, language: str, text: str
+):
+    drawn = draw_one(PolyglyphDrawer([world_font]), text, language, NEARLY_SQUARE)
+
+    assert not is_in_columns(drawn)
 
 
 @pytest.mark.parametrize("orientation", ["rows", "columns"])

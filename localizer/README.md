@@ -38,7 +38,7 @@ It takes the arguments of `HorizontalDrawer`, but `font_files` instead of `font_
 |---|---|---|
 | `font_files` | | One or more font files with `;` between them. A letter that the first font lacks comes from the next one that has it. In code it is a list |
 | `outline_percent` | `5` | Outline width on each side of a letter, in percent of the font size |
-| `orientation` | `automatic` | `rows` or `columns`. `automatic` uses columns for Japanese and Chinese in bubbles that are at least as tall as they are wide |
+| `orientation` | `automatic` | `rows` or `columns`. `automatic` uses columns for Japanese and Chinese in bubbles with a height of at least 85% of the width |
 | `direction` | `automatic` | The side where reading starts: `left_to_right` or `right_to_left`. `automatic` follows the language. Columns cannot go from left to right |
 | `hyphenate` | `true` | Splits long words by the rules of the target language, or by English rules if it has none. `false` splits no word, so long words make the text smaller |
 

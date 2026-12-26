@@ -9,6 +9,8 @@ import polyglyph as pg
 type Flow = Literal["left_to_right", "right_to_left", "columns"]
 
 COLUMN_SCRIPTS = frozenset({"Jpan", "Hans", "Hant"})
+# Real manga pages have columns at 0.88 and rows at 0.78
+SMALLEST_HEIGHT_TO_WIDTH_FOR_COLUMNS = 0.85
 RIGHT_TO_LEFT_SCRIPTS = frozenset({"Arab", "Aran", "Hebr"})
 FALLBACK_HYPHENATION = "en"
 
@@ -69,7 +71,7 @@ def _is_in_columns(
     return (
         direction is not Direction.LEFT_TO_RIGHT
         and script in COLUMN_SCRIPTS
-        and height >= width
+        and height / width >= SMALLEST_HEIGHT_TO_WIDTH_FOR_COLUMNS
     )
 
 

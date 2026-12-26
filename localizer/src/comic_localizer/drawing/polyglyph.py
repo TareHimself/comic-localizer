@@ -250,7 +250,7 @@ class PolyglyphDrawer(Drawer):
                 name="Orientation",
                 description=(
                     "Rows or columns. Automatic uses columns for Japanese and Chinese "
-                    "in bubbles that are not wider than tall"
+                    "in bubbles with a height of at least 85% of the width"
                 ),
                 options=[
                     PluginSelectArgumentOption(
