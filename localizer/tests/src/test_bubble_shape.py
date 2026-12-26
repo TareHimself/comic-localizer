@@ -42,6 +42,12 @@ SAME_BUBBLE: list[Box] = [(40, 60, 280, 240), (40, 60, 280, 240), (42, 61, 282, 
 APART: list[Box] = [(20, 20, 280, 200), (225, 165, 485, 345)]
 
 
+def construct_drawer(drawer: type[Drawer], **settings: int) -> Drawer:
+    if drawer is HorizontalDrawer:
+        return HorizontalDrawer(FONT, **settings)
+    return PolyglyphDrawer([FONT], **settings)
+
+
 class FixedBoxes(Detector):
     def __init__(self, pages: list[list[Box]]) -> None:
         super().__init__()
@@ -129,7 +135,7 @@ def test_text_in_a_round_bubble_is_larger_than_in_the_rectangle_inside_it():
         [[0, 0], [x2 - x1, 0], [x2 - x1, y2 - y1], [0, y2 - y1]], np.int32
     )
 
-    in_bubble, in_rectangle = PolyglyphDrawer(FONT, max_font_size=100).draw_texts(
+    in_bubble, in_rectangle = PolyglyphDrawer([FONT], max_font_size=100).draw_texts(
         [bubble, rectangle], [TranslatorResult(TEXT)] * 2, [BLACK_TEXT] * 2
     )
 
@@ -151,7 +157,7 @@ def test_text_in_a_round_bubble_is_larger_than_in_the_rectangle_inside_it():
 async def test_text_keeps_the_margin_to_the_edge_of_the_bubble(
     polygon: np.ndarray, margin: int
 ):
-    [(_, mask)] = await PolyglyphDrawer(FONT, max_font_size=100, margin=margin).draw(
+    [(_, mask)] = await PolyglyphDrawer([FONT], max_font_size=100, margin=margin).draw(
         [polygon], [TranslatorResult(TEXT)], [BLACK_TEXT]
     )
 
@@ -172,7 +178,7 @@ async def test_texts_of_joined_bubbles_do_not_overlap(
         for x1, y1, x2, y2 in boxes
     ]
     assert shared_pixels(outlines)[0] > 1000
-    pipeline = pipeline_for([boxes], drawer(FONT, max_font_size=60))
+    pipeline = pipeline_for([boxes], construct_drawer(drawer, max_font_size=60))
 
     await pipeline([page])
 
@@ -199,7 +205,7 @@ async def test_bubbles_that_share_no_area_look_the_same_as_without_the_cut(
 async def test_a_bubble_that_is_detected_more_than_once_gets_every_text(
     drawer: type[Drawer],
 ):
-    recorder = Recorder(drawer(FONT))
+    recorder = Recorder(construct_drawer(drawer))
 
     await pipeline_for([SAME_BUBBLE], recorder)([page_of(SAME_BUBBLE[:1])])
 
@@ -212,7 +218,7 @@ async def test_a_warning_names_the_size_of_the_bubble(
     caplog: pytest.LogCaptureFixture,
 ):
     with caplog.at_level(logging.WARNING):
-        await PolyglyphDrawer(FONT, min_font_size=20).draw(
+        await PolyglyphDrawer([FONT], min_font_size=20).draw(
             [ellipse((40, 30), (40, 30))], [TranslatorResult(TEXT)], [BLACK_TEXT]
         )
 
@@ -270,7 +276,7 @@ async def test_a_polygon_without_any_area_is_reported_as_too_small(
     corners: list[list[int]], caplog: pytest.LogCaptureFixture
 ):
     with caplog.at_level(logging.WARNING):
-        [(_, mask)] = await PolyglyphDrawer(FONT).draw(
+        [(_, mask)] = await PolyglyphDrawer([FONT]).draw(
             [np.array(corners, np.int32)], [TranslatorResult(TEXT)], [BLACK_TEXT]
         )
 

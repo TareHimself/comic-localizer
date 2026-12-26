@@ -42,7 +42,7 @@ dependencies = [
 polyglyph = ["polyglyph"]
 
 [tool.uv.sources]
-polyglyph = { git = "https://github.com/TareHimself/polyglyph", rev = "9ae13166690d46caf666545f73aad82fbbc39bf6", subdirectory = "crates/polyglyph-python" }
+polyglyph = { git = "https://github.com/TareHimself/polyglyph", rev = "cf1e8db19879a5d285973df7d4c266f5b0ec2eb8", subdirectory = "crates/polyglyph-python" }
 
 [tool.deptry]
 known_first_party = ["comic_localizer"]

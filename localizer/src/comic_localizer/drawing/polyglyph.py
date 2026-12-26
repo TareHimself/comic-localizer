@@ -3,6 +3,7 @@ import logging
 import os
 import unicodedata
 from dataclasses import dataclass, replace
+from functools import partial
 from itertools import accumulate
 from pathlib import Path
 from typing import override
@@ -13,14 +14,26 @@ import polyglyph as pg
 from numpy.typing import NDArray
 
 from comic_localizer.core.plugin import (
+    BooleanPluginArgument,
     ColorDetectionResult,
     Drawer,
     IntPluginArgument,
     PluginArgument,
+    PluginSelectArgumentOption,
+    SelectPluginArgument,
     StringPluginArgument,
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon, Vector3u8
+from comic_localizer.drawing.writing import (
+    Direction,
+    Flow,
+    Orientation,
+    check_combination,
+    choose_flow,
+    hyphenation_language,
+    parse_setting,
+)
 from comic_localizer.utils import largest_rectangle_inside, polygon_size
 
 Image = NDArray[np.uint8]
@@ -29,6 +42,7 @@ logger = logging.getLogger(__name__)
 
 MAX_THREADS = 8
 HYPHEN = "-"
+FONT_SEPARATOR = ";"
 
 
 @dataclass(frozen=True)
@@ -45,42 +59,42 @@ class PlacedText:
     polygon: Polygon
     top: int
     color: ColorDetectionResult
-    splits_words: bool = True
+    flow: Flow
+    hyphenate: str | None
 
 
 class PolyglyphDrawer(Drawer):
-    """Draws horizontal text with Polyglyph"""
+    """Draws text in rows or columns with Polyglyph"""
 
     def __init__(
         self,
-        font_file: str | None = None,
+        font_files: list[str] | None = None,
         max_font_size: float = 30,
         min_font_size: float = 5,
         line_spacing: float = 2,
         margin: float = 3,
         outline_percent: float = 5,
+        orientation: str = Orientation.AUTOMATIC,
+        direction: str = Direction.AUTOMATIC,
+        hyphenate: bool = True,
     ) -> None:
         super().__init__()
-        if not font_file:
-            raise ValueError("PolyglyphDrawer needs a font_file (see fonts/FONTS.md)")
-        self.font = pg.Font.from_bytes(Path(font_file).read_bytes())
+        self.orientation = parse_setting(Orientation, orientation)
+        self.direction = parse_setting(Direction, direction)
+        check_combination(self.orientation, self.direction)
+        self.hyphenate = hyphenate
+        self.font = _load_fonts(font_files)
         self.pool = pg.ThreadPool(min(MAX_THREADS, os.cpu_count() or 1))
-
-        def options(has_outline: bool, splits_words: bool) -> pg.FitOptions:
-            return pg.FitOptions(
-                min_size=min_font_size,
-                max_size=max_font_size,
-                line_gap=line_spacing,
-                inset=margin,
-                outline=outline_percent if has_outline else 0,
-                hyphenate="en" if splits_words else None,
-            )
-
-        self.options = {
-            (has_outline, splits_words): options(has_outline, splits_words)
-            for has_outline in (True, False)
-            for splits_words in (True, False)
-        }
+        self.fit_options = partial(
+            pg.FitOptions,
+            min_size=min_font_size,
+            max_size=max_font_size,
+            line_gap=line_spacing,
+            inset=margin,
+        )
+        self.outline_percent = outline_percent
+        # A wrong value is refused here, not at the first page
+        self.fit_options(outline=outline_percent)
 
     def draw_texts(
         self,
@@ -98,7 +112,7 @@ class PolyglyphDrawer(Drawer):
         mask = np.zeros((tops[-1], width), np.uint8)
         canvas = pg.Canvas(text, mask, pool=self.pool)
         placed = [
-            PlacedText(translation.text, polygon, top, color)
+            self._place(translation, polygon, top, color)
             for translation, polygon, top, color in zip(
                 translations, polygons, tops[:-1], colors, strict=True
             )
@@ -125,13 +139,36 @@ class PolyglyphDrawer(Drawer):
             for index, (item, result) in enumerate(zip(placed, results, strict=True))
         ]
 
+    def _place(
+        self,
+        translation: TranslatorResult,
+        polygon: Polygon,
+        top: int,
+        color: ColorDetectionResult,
+    ) -> PlacedText:
+        language = translation.language
+        return PlacedText(
+            translation.text,
+            polygon,
+            top,
+            color,
+            flow=choose_flow(
+                self.orientation, self.direction, language, polygon_size(polygon)
+            ),
+            hyphenate=hyphenation_language(language) if self.hyphenate else None,
+        )
+
     def _text_area(self, item: PlacedText) -> pg.TextArea:
         color = item.color
         return pg.TextArea(
             pg.Region.from_polygon(_corners(item.polygon) + np.array([0, item.top])),
             item.text,
             self.font,
-            self.options[color.outline_size > 0, item.splits_words],
+            self.fit_options(
+                outline=self.outline_percent if color.outline_size > 0 else 0,
+                hyphenate=item.hyphenate,
+                direction=item.flow,
+            ),
             pg.Colors(_channels(color.text_color), _channels(color.outline_color)),
         )
 
@@ -165,10 +202,14 @@ class PolyglyphDrawer(Drawer):
     def get_arguments() -> list[PluginArgument]:
         return [
             StringPluginArgument(
-                id="font_file",
-                name="Font File",
-                description="The font file to draw with",
+                id="font_files",
+                name="Font Files",
+                description=(
+                    f'The font files to draw with, with "{FONT_SEPARATOR}" between them. '
+                    "A letter that the first one lacks comes from the next one that has it"
+                ),
                 default="",
+                convert_fn=split_font_files,
             ),
             IntPluginArgument(
                 id="max_font_size",
@@ -200,12 +241,86 @@ class PolyglyphDrawer(Drawer):
                 description="Outline width on each side of a letter, in percent of the font size",
                 default=5,
             ),
+            SelectPluginArgument(
+                id="orientation",
+                name="Orientation",
+                description=(
+                    "Rows or columns. Automatic uses columns for Japanese and Chinese "
+                    "in bubbles that are not wider than tall"
+                ),
+                options=[
+                    PluginSelectArgumentOption(
+                        "Automatic", Orientation.AUTOMATIC.value
+                    ),
+                    PluginSelectArgumentOption("Rows", Orientation.ROWS.value),
+                    PluginSelectArgumentOption("Columns", Orientation.COLUMNS.value),
+                ],
+                default=Orientation.AUTOMATIC.value,
+            ),
+            SelectPluginArgument(
+                id="direction",
+                name="Direction",
+                description=(
+                    "The side where reading starts. Automatic follows the language. "
+                    "Columns cannot go from left to right"
+                ),
+                options=[
+                    PluginSelectArgumentOption("Automatic", Direction.AUTOMATIC.value),
+                    PluginSelectArgumentOption(
+                        "Left to right", Direction.LEFT_TO_RIGHT.value
+                    ),
+                    PluginSelectArgumentOption(
+                        "Right to left", Direction.RIGHT_TO_LEFT.value
+                    ),
+                ],
+                default=Direction.AUTOMATIC.value,
+            ),
+            BooleanPluginArgument(
+                id="hyphenate",
+                name="Hyphenate",
+                description=(
+                    "Split long words by the rules of the target language, "
+                    "or by English rules if it has none"
+                ),
+                default=True,
+            ),
         ]
 
     @staticmethod
     @override
     def get_name() -> str:
         return "Polyglyph"
+
+
+def split_font_files(font_files: object) -> list[str]:
+    if font_files is None:
+        return []
+    if not isinstance(font_files, str):
+        raise ValueError(
+            f'font_files has to be one text, with "{FONT_SEPARATOR}" between the files'
+        )
+    if not font_files.strip():
+        return []
+    return [file.strip() for file in font_files.split(FONT_SEPARATOR)]
+
+
+def _load_fonts(font_files: list[str] | None) -> pg.FontPack:
+    if not font_files:
+        raise ValueError("PolyglyphDrawer needs font_files (see fonts/FONTS.md)")
+    main, *fallbacks = map(_load_font, font_files)
+    return pg.FontPack(main, fallbacks)
+
+
+def _load_font(font_file: str) -> pg.Font:
+    if not font_file:
+        raise ValueError("font_files has an empty entry")
+    path = Path(font_file)
+    if not path.is_file():
+        raise ValueError(f'font_files: "{font_file}" does not exist')
+    try:
+        return pg.Font.from_bytes(path.read_bytes())
+    except ValueError as error:
+        raise ValueError(f'font_files: "{font_file}" is not a font') from error
 
 
 def _corners(polygon: Polygon) -> NDArray[np.floating]:
@@ -228,7 +343,7 @@ def _without_missing_letters(
         index: replace(
             item,
             text=remove_letters(item.text, _missing_letters(result)),
-            splits_words=HYPHEN not in _missing_letters(result),
+            hyphenate=None if HYPHEN in _missing_letters(result) else item.hyphenate,
         )
         for index, (item, result) in enumerate(zip(placed, results, strict=True))
         if _missing_letters(result)

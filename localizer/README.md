@@ -28,7 +28,26 @@ uv sync --extra polyglyph
 
 The same command works in `cli` and `ui`. Without the extra, the drawer is not offered.
 
-It fits the text into the shape of the bubble, and `margin` is the distance to the bubble's edge. `HorizontalDrawer` uses the largest rectangle inside the bubble. The arguments are the same, plus `outline_percent`. A text that does not fit is left out. A letter the font does not have is removed (a dash becomes a space). Both give a warning. In code, `draw_texts` returns the result and the removed letters of each text.
+It fits the text into the shape of the bubble, and `margin` is the distance to the bubble's edge. `HorizontalDrawer` uses the largest rectangle inside the bubble. A text that does not fit is left out. A letter that no font has is removed (a dash becomes a space). Both give a warning. In code, `draw_texts` returns the result and the removed letters of each text.
+
+It takes the arguments of `HorizontalDrawer`, but `font_files` instead of `font_file`, and these:
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `font_files` | | One or more font files with `;` between them. A letter that the first font lacks comes from the next one that has it. In code it is a list |
+| `outline_percent` | `5` | Outline width on each side of a letter, in percent of the font size |
+| `orientation` | `automatic` | `rows` or `columns`. `automatic` uses columns for Japanese and Chinese in bubbles that are at least as tall as they are wide |
+| `direction` | `automatic` | The side where reading starts: `left_to_right` or `right_to_left`. `automatic` follows the language. Columns cannot go from left to right |
+| `hyphenate` | `true` | Splits long words by the rules of the target language, or by English rules if it has none. `false` splits no word, so long words make the text smaller |
+
+```yaml
+drawer:
+  class: PolyglyphDrawer
+  args:
+    font_files: fonts/comic.ttf; fonts/arial.ttf; fonts/malgun.ttf
+```
+
+A value that is not `automatic` applies to every text, whatever its language is.
 
 ### Compare it with `HorizontalDrawer`
 Run from the project root. It needs a folder of pages, a font and the YOLO models.

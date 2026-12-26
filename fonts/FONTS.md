@@ -1,10 +1,15 @@
 # Fonts
 
-No font is bundled. `HorizontalDrawer` and `PolyglyphDrawer` (`font_file` in the config) need a
-path to a TrueType/OpenType file you supply.
+No font is bundled. `HorizontalDrawer` (`font_file` in the config) and `PolyglyphDrawer`
+(`font_files`) need a path to a TrueType/OpenType file you supply.
 
-Drop the files anywhere and point `font_file` at them (e.g.
+Drop the files anywhere and point the setting at them (e.g.
 `fonts/AnimeAce2.ttf` or an absolute path).
+
+`font_files` takes several files with `;` between them. The first one is the main font. The others
+are used in order for the letters that it lacks, so one setting can cover many languages:
+`fonts/AnimeAce2.ttf; fonts/arial.ttf; fonts/msmincho.ttf`. A word that lacks a letter is drawn
+completely in the next font that has all its letters.
 
 ## Known-good comic faces
 

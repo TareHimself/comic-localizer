@@ -320,7 +320,7 @@ class Comparison:
             margin=MARGIN,
         )
         self.polyglyph = PolyglyphDrawer(
-            str(font),
+            [str(font)],
             max_font_size=MAX_FONT_SIZE,
             min_font_size=MIN_FONT_SIZE,
             line_spacing=LINE_SPACING,
