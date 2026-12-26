@@ -27,6 +27,12 @@ BLACK_BOX = (60, 210, 281, 371)
 DRAWERS = [HorizontalDrawer, PolyglyphDrawer]
 
 
+def construct_drawer(drawer: type[Drawer], **settings: int) -> Drawer:
+    if drawer is HorizontalDrawer:
+        return HorizontalDrawer(FONT, **settings)
+    return PolyglyphDrawer([FONT], **settings)
+
+
 class FixedBoxes(Detector):
     def __init__(self, *boxes: tuple[int, int, int, int]) -> None:
         super().__init__()
@@ -118,9 +124,9 @@ async def test_text_stays_inside_the_polygon(
     polygon = np.array(corners, np.int32) * scale
     color = ColorDetectionResult(np.zeros(3, np.uint8), 1)
 
-    [(picture, mask)] = await drawer(FONT, max_font_size=30 * scale, margin=0).draw(
-        [polygon], [TranslatorResult(TEXT)], [color]
-    )
+    [(picture, mask)] = await construct_drawer(
+        drawer, max_font_size=30 * scale, margin=0
+    ).draw([polygon], [TranslatorResult(TEXT)], [color])
 
     assert mask.any()
     assert picture.shape == (*polygon_size(polygon), 3)
@@ -145,7 +151,7 @@ async def test_text_keeps_the_center_it_had_with_frames(
 ):
     page = page_with_bubbles()
 
-    translated = await translate(page, drawer(FONT), box)
+    translated = await translate(page, construct_drawer(drawer), box)
 
     assert text_center(page, translated) == pytest.approx(center_with_frames, abs=8)
 
@@ -174,7 +180,7 @@ async def test_text_without_an_outline_uses_the_whole_detection_box(
     recorder = RecordingDrawer()
 
     await translate(page, recorder, box)
-    translated = await translate(page, drawer(FONT), box)
+    translated = await translate(page, construct_drawer(drawer), box)
 
     [polygon] = recorder.polygons
     assert polygon_size(polygon) == (y2 - y1, x2 - x1)

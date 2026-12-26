@@ -73,7 +73,7 @@ async def test_config_and_ui_choice_draws_the_translation_on_the_page(tmp_path: 
     ui_values = {a.id: a.get()["default"] for a in PolyglyphDrawer.get_arguments()}
 
     page = await translate_page(
-        tmp_path, "PolyglyphDrawer", {**ui_values, "font_file": FONT}
+        tmp_path, "PolyglyphDrawer", {**ui_values, "font_files": FONT}
     )
 
     x1, y1, x2, y2 = BUBBLE
@@ -82,23 +82,28 @@ async def test_config_and_ui_choice_draws_the_translation_on_the_page(tmp_path: 
     assert (page == 255).all()
 
 
-async def test_horizontal_config_works_after_changing_only_the_class(tmp_path: Path):
+async def test_horizontal_config_works_after_changing_the_class_and_the_font(
+    tmp_path: Path,
+):
     args = {
-        "font_file": FONT,
         "max_font_size": 24,
         "min_font_size": 8,
         "line_spacing": 4,
         "margin": 6,
     }
-    old = await translate_page(tmp_path, "HorizontalDrawer", args)
-    new = await translate_page(tmp_path, "PolyglyphDrawer", args)
+    old = await translate_page(
+        tmp_path, "HorizontalDrawer", {**args, "font_file": FONT}
+    )
+    new = await translate_page(
+        tmp_path, "PolyglyphDrawer", {**args, "font_files": FONT}
+    )
 
     assert dark_pixels(old) > 200
     assert dark_pixels(new) == pytest.approx(dark_pixels(old), rel=0.5)
 
 
 async def test_text_and_outline_have_the_detected_colors():
-    drawer = PolyglyphDrawer(FONT, outline_percent=15)
+    drawer = PolyglyphDrawer([FONT], outline_percent=15)
     polygons = [box_polygon(120, 200), box_polygon(90, 260)]
     texts = [TranslatorResult("Hello"), TranslatorResult("Hello")]
 
@@ -117,7 +122,7 @@ async def test_text_and_outline_have_the_detected_colors():
 
 
 async def test_problems_are_reported_for_each_text(caplog: pytest.LogCaptureFixture):
-    drawer = PolyglyphDrawer(FONT)
+    drawer = PolyglyphDrawer([FONT])
     texts = [
         "Fine",
         "Far too much text for this",
@@ -155,7 +160,7 @@ async def test_problems_are_reported_for_each_text(caplog: pytest.LogCaptureFixt
 
 
 async def test_the_rest_of_a_text_looks_as_if_the_letter_was_never_there():
-    drawer = PolyglyphDrawer(FONT)
+    drawer = PolyglyphDrawer([FONT])
     polygons, colors = [box_polygon(100, 200)], [text_colors(1)]
 
     [changed] = await drawer.draw(polygons, [TranslatorResult("Nope\u0915!")], colors)
@@ -177,7 +182,7 @@ def font_without_hyphen(tmp_path: Path) -> str:
 def test_a_font_without_a_hyphen_draws_texts_without_splitting_words(
     font_without_hyphen: str,
 ):
-    drawer = PolyglyphDrawer(font_without_hyphen)
+    drawer = PolyglyphDrawer([font_without_hyphen])
     texts = ["Everyone, run!", "Well-known \u0915"]
 
     drawn = drawer.draw_texts(
@@ -236,13 +241,13 @@ assert mask.any()
         {"margin": -1},
         {"outline_percent": -1},
         {"outline_percent": 101},
-        {"font_file": ""},
+        {"font_files": ""},
     ],
 )
 def test_a_value_past_its_limit_is_refused(args: dict):
     with pytest.raises(ValueError):
-        construct_plugin_by_name("PolyglyphDrawer", {"font_file": FONT, **args})
+        construct_plugin_by_name("PolyglyphDrawer", {"font_files": FONT, **args})
 
 
 async def test_no_texts_draws_nothing():
-    assert await PolyglyphDrawer(FONT).draw([], [], []) == []
+    assert await PolyglyphDrawer([FONT]).draw([], [], []) == []
