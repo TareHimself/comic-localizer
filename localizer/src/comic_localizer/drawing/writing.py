@@ -44,7 +44,7 @@ def choose_flow(
     orientation: Orientation, direction: Direction, language: str, size: tuple[int, int]
 ) -> Flow:
     """`size` is the height and width of the bubble"""
-    script = _script(language)
+    script = script_of(language)
     if _is_in_columns(orientation, direction, script, size):
         return "columns"
     match direction:
@@ -77,9 +77,9 @@ def hyphenation_language(language: str) -> str:
     code = langcodes.Language.get(language).language
     if code is None or not pg.supports_hyphenation(code):
         return FALLBACK_HYPHENATION
-    has_the_script_of_the_rules = _script(language) == _script(code)
+    has_the_script_of_the_rules = script_of(language) == script_of(code)
     return code if has_the_script_of_the_rules else FALLBACK_HYPHENATION
 
 
-def _script(language: str) -> str | None:
+def script_of(language: str) -> str | None:
     return langcodes.Language.get(language).maximize().script

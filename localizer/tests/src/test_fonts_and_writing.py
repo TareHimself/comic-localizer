@@ -15,6 +15,7 @@ from comic_localizer.core.plugin import (
     Translator,
     TranslatorResult,
 )
+from comic_localizer.drawing.phrases import NO_LINE_END
 from comic_localizer.drawing.polyglyph import DrawnText, PolyglyphDrawer
 from comic_localizer.get import (
     construct_image_to_image_pipeline_from_config,
@@ -49,8 +50,7 @@ def font_without(letters: str, path: Path) -> str:
     return save_font(font, path)
 
 
-@pytest.fixture
-def world_font(tmp_path: Path) -> str:
+def make_world_font(path: Path) -> str:
     """Shows Arabic, Hebrew and Korean letters with the shapes of Japanese ones"""
     font = TTFont(FONT)
     letters = sorted(set(ARABIC + HEBREW + KOREAN) - set(" ?"))
@@ -58,7 +58,12 @@ def world_font(tmp_path: Path) -> str:
         if table.isUnicode():
             for index, letter in enumerate(letters):
                 table.cmap[ord(letter)] = font.getBestCmap()[ord("あ") + index]
-    return save_font(font, tmp_path / "world.ttf")
+    return save_font(font, path)
+
+
+@pytest.fixture
+def world_font(tmp_path: Path) -> str:
+    return make_world_font(tmp_path / "world.ttf")
 
 
 def draw_one(
@@ -79,7 +84,7 @@ def layout_of(drawn: DrawnText) -> pg.Layout:
 
 
 def line_texts(drawn: DrawnText) -> list[str]:
-    return [line.text for line in layout_of(drawn).lines]
+    return [line.text.replace(NO_LINE_END, "") for line in layout_of(drawn).lines]
 
 
 def is_in_columns(drawn: DrawnText) -> bool:

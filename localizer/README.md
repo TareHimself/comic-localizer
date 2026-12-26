@@ -30,6 +30,8 @@ The same command works in `cli` and `ui`. Without the extra, the drawer is not o
 
 It fits the text into the shape of the bubble, and `margin` is the distance to the bubble's edge. `HorizontalDrawer` uses the largest rectangle inside the bubble. A text that does not fit is left out. A letter that no font has is removed (a dash becomes a space). Both give a warning. In code, `draw_texts` returns the result and the removed letters of each text.
 
+Lines of Japanese and Chinese end between words, found by [BudouX](https://github.com/google/budoux). They end between whole phrases if the text keeps 90% of its size, else between words if it keeps 80%, else anywhere the typesetting rules allow. BudouX guesses, so slang can still be cut. In code, the lines of a result have an invisible U+2060 between letters that stay together.
+
 It takes the arguments of `HorizontalDrawer`, but `font_files` instead of `font_file`, and these:
 
 | Argument | Default | Meaning |

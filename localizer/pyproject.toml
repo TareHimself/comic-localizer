@@ -39,7 +39,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-polyglyph = ["polyglyph"]
+polyglyph = ["polyglyph", "budoux>=0.11.0"]
 
 [tool.uv.sources]
 polyglyph = { git = "https://github.com/TareHimself/polyglyph", rev = "cf1e8db19879a5d285973df7d4c266f5b0ec2eb8", subdirectory = "crates/polyglyph-python" }
