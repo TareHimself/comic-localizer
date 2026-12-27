@@ -144,6 +144,64 @@ A wrong mapping stops the detector when it loads. Free text is skipped unless
 `skip_free_text` is off. Then a free text box is still dropped if at least half
 of it is inside one bubble box, because the model found the same text twice.
 
+## Long pages
+
+A model shrinks every page to its input size, so the bubbles on a long strip get
+too small to find. `detection/pieces.py` solves this for any detector:
+
+```mermaid
+flowchart LR
+    P["Page"] --> Q{"Fits in one\npiece?"}
+    Q -- Yes --> W["Detect the whole page"]
+    Q -- No --> S["split_page"] --> D["Detect the pieces\nin batches"] --> M["merge_pieces"]
+```
+
+The short side of a page is shrunk to `page_budget` pixels, 200 by default. If
+the long side is then longer than 640, it is cut into pieces of 640 that overlap
+by at least 160. With 200, that is every page more than 3.2 times as long as wide.
+The page is cut at full size and the model does the shrinking.
+
+Set these for `YoloDetector`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `split_long_pages` | on | Off detects every page as a whole |
+| `page_budget` | 200 | 1 to 640. A larger value shows larger bubbles to the model and makes more pieces |
+
+A larger budget is not always better. Models that learned from whole pages take
+parts of a bubble for bubbles when it looks too large.
+
+`merge_pieces` makes one box per object. A box is cut if it touches an edge of
+its piece where the page goes on.
+
+1. A whole box that was found in two pieces keeps the higher confidence.
+2. A cut box is dropped if another piece shows the object whole.
+3. Halves from neighbouring pieces are joined if they cover nearly the same area
+   where the pieces overlap.
+4. Any other cut box is dropped if the neighbour covers all of it, because the
+   neighbour saw the same place and found nothing. The rest is kept.
+
+Each piece shows an object at most once, and the best match is taken first. Boxes
+are never joined only because they overlap, so joined bubbles stay apart.
+
+Another detector passes its own function. It gets a list of images and returns
+the results of each one, in pixels of that image:
+
+```python
+class OtherDetector(Detector):
+    def __init__(self, model) -> None:
+        super().__init__()
+        self.model = model
+        self.pieces = PieceSettings(page_budget=200, piece_length=640)
+
+    async def detect(self, frames: list[np.ndarray]) -> list[list[DetectionResult]]:
+        found = detect_in_pieces(frames, self.model, self.pieces)
+        return [drop_free_text_in_bubbles(results) for results in found]
+```
+
+Anything that compares the boxes of a page, such as `drop_free_text_in_bubbles`,
+runs on the merged result.
+
 ## Text assignment
 
 `segmentation/assign.py` gives the text that a model found to the detections.
