@@ -5,12 +5,18 @@ from comic_localizer.core.plugin import (
     Detector,
     DetectionResult,
     BooleanPluginArgument,
+    IntPluginArgument,
     PluginArgument,
     StringPluginArgument,
     PytorchDevicePluginArgument,
 )
 from comic_localizer.core.typing import Vector4i
 from comic_localizer.detection.labels import map_classes
+from comic_localizer.detection.pieces import (
+    PieceSettings,
+    detect_in_pieces,
+    shared_area,
+)
 from ultralytics import YOLO
 import torch
 import asyncio
@@ -36,11 +42,8 @@ def _blank_if_missing(value: str | None) -> str:
 
 
 def _is_mostly_inside(box: Vector4i, other: Vector4i) -> bool:
-    start = np.maximum(box[:2], other[:2])
-    end = np.minimum(box[2:], other[2:])
-    if (end <= start).any():
-        return False
-    return bool(np.prod(end - start) >= MOSTLY_INSIDE * np.prod(box[2:] - box[:2]))
+    shared = shared_area(box, other)
+    return shared > 0 and shared >= MOSTLY_INSIDE * shared_area(box, box)
 
 
 class YoloDetector(Detector):
@@ -52,6 +55,8 @@ class YoloDetector(Detector):
         iou=0.3,
         skip_free_text=True,
         label_mapping: str = "",
+        split_long_pages: bool = True,
+        page_budget: int = PieceSettings.page_budget,
     ):
 
         super().__init__()
@@ -61,13 +66,23 @@ class YoloDetector(Detector):
         self.iou = iou
         self.skip_free_text = skip_free_text
         self.labels = map_classes(self.model.names, label_mapping)
+        self.split_long_pages = split_long_pages
+        self.pieces = PieceSettings(page_budget=page_budget)
 
-    def predict(self, batch: list[np.ndarray]):
+    def predict(self, batch: list[np.ndarray]) -> list[list[DetectionResult]]:
+        found = (
+            detect_in_pieces(batch, self._detect_images, self.pieces)
+            if self.split_long_pages
+            else self._detect_images(batch)
+        )
+        return [drop_free_text_in_bubbles(results) for results in found]
+
+    def _detect_images(self, images: list[np.ndarray]) -> list[list[DetectionResult]]:
         with torch.inference_mode():
             results = []
             for prediction in self.model.predict(
                 [
-                    x[..., ::-1] for x in batch
+                    x[..., ::-1] for x in images
                 ],  # flip RGB to BGR since ultralytics expects BGR
                 device=self.device,
                 verbose=False,
@@ -90,7 +105,7 @@ class YoloDetector(Detector):
                         continue
                     result.append(DetectionResult(label, bbox, conf.item()))
 
-                results.append(drop_free_text_in_bubbles(result))
+                results.append(result)
 
             return results
 
@@ -119,5 +134,19 @@ class YoloDetector(Detector):
                 "name=ignore with commas between them. Blank for models that use "
                 "text_bubble or bubble, and text_free or text",
                 convert_fn=_blank_if_missing,
+            ),
+            BooleanPluginArgument(
+                "split_long_pages",
+                "Split Long Pages",
+                "Cut long strips into overlapping pieces, so bubbles stay large enough",
+                True,
+            ),
+            IntPluginArgument(
+                "page_budget",
+                "Page Budget",
+                "Pixels that the short side of a page is shrunk to before it is cut "
+                f"into pieces, from 1 to {PieceSettings.piece_length}. Larger values "
+                "show larger bubbles to the model and make more pieces",
+                PieceSettings.page_budget,
             ),
         ]
