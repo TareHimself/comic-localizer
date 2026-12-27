@@ -25,6 +25,7 @@ from comic_localizer.core.plugin import (
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon, Vector3u8
+from comic_localizer.drawing.phrases import uncut_texts
 from comic_localizer.drawing.writing import (
     Direction,
     Flow,
@@ -56,6 +57,7 @@ class DrawnText:
 @dataclass(frozen=True)
 class PlacedText:
     text: str
+    language: str
     polygon: Polygon
     top: int
     color: ColorDetectionResult
@@ -149,6 +151,7 @@ class PolyglyphDrawer(Drawer):
         language = translation.language
         return PlacedText(
             translation.text,
+            language,
             polygon,
             top,
             color,
@@ -160,7 +163,7 @@ class PolyglyphDrawer(Drawer):
 
     def _text_area(self, item: PlacedText) -> pg.TextArea:
         color = item.color
-        return pg.TextArea(
+        area = pg.TextArea(
             pg.Region.from_polygon(_corners(item.polygon) + np.array([0, item.top])),
             item.text,
             self.font,
@@ -171,6 +174,7 @@ class PolyglyphDrawer(Drawer):
             ),
             pg.Colors(_channels(color.text_color), _channels(color.outline_color)),
         )
+        return _with_uncut_words(area, item.language)
 
     @override
     async def draw(
@@ -329,6 +333,29 @@ def _corners(polygon: Polygon) -> NDArray[np.floating]:
         return polygon + 0.5
     x1, y1, x2, y2 = largest_rectangle_inside(polygon)
     return np.array([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], np.float64)
+
+
+def _with_uncut_words(area: pg.TextArea, language: str) -> pg.TextArea:
+    uncut = uncut_texts(area.text, language)
+    usual = _measure(area) if uncut else None
+    if usual is None or len(usual.lines) == 1:
+        return area
+    for candidate in uncut:
+        uncut_area = pg.TextArea(
+            area.region, candidate.text, area.font, area.options, area.colors
+        )
+        layout = _measure(uncut_area)
+        if layout and layout.size >= usual.size * candidate.smallest_share:
+            return uncut_area
+    return area
+
+
+def _measure(area: pg.TextArea) -> pg.Layout | None:
+    """None if the text cannot be drawn. Drawing it reports why."""
+    try:
+        return pg.fit(area.region, area.text, area.font, area.options)
+    except pg.FitError:
+        return None
 
 
 def _missing_letters(result: pg.Layout | pg.DrawError) -> tuple[str, ...]:

@@ -50,6 +50,15 @@ wheels = [
 ]
 
 [[package]]
+name = "budoux"
+version = "0.11.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/27/38/34207e61b59b407072ef752450566550e6c30149b36ca562d7fff73effee/budoux-0.11.0.tar.gz", hash = "sha256:2bae3f7301860ee64471f6505e2f88267343a599089b0740e95812eba76c459a", size = 126709, upload-time = "2026-12-17T00:28:46.376Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/77/ae/5806090547b3e6d352780391fa53da40581f68ff1049821adc9c4c8861b4/budoux-0.11.0-py3-none-any.whl", hash = "sha256:4e97efb4e7d398ea35e3c5296dd5a60e3b4a9ddec9be97b9f30f549e511e44ff", size = 116695, upload-time = "2026-12-17T00:28:45.151Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2025.11.12"
 source = { registry = "https://pypi.org/simple" }
@@ -176,12 +185,14 @@ dependencies = [
 
 [package.optional-dependencies]
 polyglyph = [
+    { name = "budoux" },
     { name = "polyglyph" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "accelerate", specifier = ">=1.12.0" },
+    { name = "budoux", marker = "extra == 'polyglyph'", specifier = ">=0.11.0" },
     { name = "ctranslate2", specifier = ">=4.6.0" },
     { name = "deepl", specifier = ">=1.25.0" },
     { name = "easyocr", specifier = ">=1.7.2" },
