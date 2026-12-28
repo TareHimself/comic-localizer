@@ -32,7 +32,7 @@ dependencies = [
     "rectpack>=0.2.2",
     "sacremoses>=0.1.1",
     "sentencepiece>=0.2.1",
-    "transformers>=4.57.3",
+    "transformers>=5.16.1,<6",
     "unidic-lite>=1.0.8",
 ]
 
