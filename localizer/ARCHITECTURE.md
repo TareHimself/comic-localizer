@@ -7,7 +7,7 @@ redrawing text in manga/comic images.
 ## High-level design
 
 The package is built around a small set of **plugin base classes** (one per
-pipeline stage). Every concrete implementation (a YOLO detector, a DeepL
+pipeline stage). Every concrete implementation (a detector, a DeepL
 translator, an OpenCV inpainting cleaner, ...) subclasses one of these bases
 and can be swapped in independently. Two top-level **pipelines** wire plugin
 instances together:
@@ -88,8 +88,8 @@ one name → class registry (`get_all()`), and exposes:
   file shaped like:
   ```yaml
   pipeline:
-    detector: {class: YoloDetector, args: {model_path: "..."}}
-    segmenter: {class: YoloSegmenter, args: {model_path: "..."}}
+    detector: {class: ExportedDetector, args: {model_path: "model.pt2"}}
+    segmenter: {class: TextMaskSegmenter, args: {device: cuda}}
     cleaner:   {class: OpenCvCleaner, args: {}}
     translator: {class: DeepLTranslator, args: {auth_key: "...", language: "en"}}
     ocr:       {class: MangaOCR, args: {}}
@@ -104,8 +104,8 @@ one name → class registry (`get_all()`), and exposes:
 
 | Category | Implementations |
 |---|---|
-| Detector | `YoloDetector` (Ultralytics YOLO). See [Detector classes](#detector-classes) |
-| Segmenter | `YoloSegmenter` (Ultralytics YOLO, instance segmentation), `TextMaskSegmenter` (finds single letters inside each detection). See [Text assignment](#text-assignment) |
+| Detector | `ExportedDetector` (any model saved with `torch.export`). See [Model files](#model-files) |
+| Segmenter | `TextMaskSegmenter` (finds single letters inside each detection). See [Text assignment](#text-assignment) |
 | Cleaner | `AllWhiteCleaner`, `OpenCvCleaner` (`cv2.inpaint`), `LamaCleaner`, `DeepFillV2Cleaner` (both share `PatchedAiCleaner`: torch-scripted inpainting models, optionally run per-patch instead of on the whole frame). `LamaCleaner` needs no `model_path` -- it pulls its default model from the Hub; `model_path` may be a local file, a `owner/name` repo id, or `owner/name:filename`. |
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
 | OCR | `DebugOCR`, `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
@@ -118,15 +118,46 @@ Arrays flowing through the pipeline are **RGB**, end to end (confirmed by
 `CbzPipeline.read_image`, which decodes with `cv2.IMREAD_COLOR_RGB`, and
 `CbzPipeline.write_image_sync`, which converts RGB→BGR immediately before
 `cv2.imwrite`). Any code that hands an image to a BGR-only API (`cv2.imencode`,
-`cv2.imwrite`, Ultralytics YOLO's `predict`, which expects BGR — hence the
-`x[..., ::-1]` flips in `detection/yolo.py` and `segmentation/yolo.py`) must
-convert at that boundary, not before. PIL-facing helpers (`cv2_to_pil`,
+`cv2.imwrite`) must convert at that boundary, not before. PIL-facing helpers (`cv2_to_pil`,
 `pil_to_cv2`, `ensure_gray` in `utils.py`) assume RGB throughout, since PIL's
 own array convention is RGB.
 
+## Model files
+
+`ExportedDetector` runs a `.pt2` file saved with `torch.export`, whatever made
+the model:
+
+| Part | Content |
+|---|---|
+| Input | `uint8`, shape `[pages, 3, size, size]`, RGB. The page is shrunk to fit at the top left, the rest is gray (114). The number of pages must be dynamic |
+| Output | shape `[pages, boxes, 4 + classes]`: left, top, right, bottom in pixels of the input, then a score from 0 to 1 for each class |
+| `detector.json` in the extra files | `classes`: the class names in the order of the scores. `input_size`: `size` in pixels |
+
+The file is checked when the detector loads. Several boxes for one object are
+fine: of boxes with the same meaning (bubble or free text) that share more than
+45% of their area, only the surest is kept. Boxes below `confidence` (1 to 100 percent, default 70) are
+dropped.
+
+To save a model in this form:
+
+```python
+import json
+
+import torch
+
+example = torch.zeros((2, 3, 640, 640), dtype=torch.uint8)
+program = torch.export.export(
+    model, (example,), dynamic_shapes=({0: torch.export.Dim("pages")},)
+)
+description = {"classes": ["bubble", "text"], "input_size": 640}
+torch.export.save(
+    program, "model.pt2", extra_files={"detector.json": json.dumps(description)}
+)
+```
+
 ## Detector classes
 
-`YoloDetector` goes by the class names of the model, in any case and any order:
+`ExportedDetector` goes by the class names of the model, in any case and any order:
 
 | Name | Becomes |
 |---|---|
@@ -161,7 +192,7 @@ the long side is then longer than 640, it is cut into pieces of 640 that overlap
 by at least 160. With 200, that is every page more than 3.2 times as long as wide.
 The page is cut at full size and the model does the shrinking.
 
-Set these for `YoloDetector`:
+Set these for `ExportedDetector`:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -226,9 +257,7 @@ color detection read. It depends only on the pixels and masks inside the box:
 - A box without text of its own gets the median color of the box, without other
   text. If other text covers the whole box, it is white.
 
-`TextMaskSegmenter` masks follow the letters and suit this best. With
-`YoloSegmenter`, manga OCR reads about 3 in 100 boxes worse than with an
-inpainted background.
+`TextMaskSegmenter` masks follow the letters and suit this best.
 
 ## The two pipelines
 

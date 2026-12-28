@@ -1,13 +1,12 @@
 pipeline:
   detector:
-    class: YoloDetector
+    class: ExportedDetector
     args:
-      model_path: PATH TO MODEL HERE
+      model_path: PATH TO MODEL.pt2 HERE
       device: cuda
   segmenter:
-    class: YoloSegmenter
+    class: TextMaskSegmenter
     args:
-      model_path: PATH TO MODEL HERE
       device: cuda
   translator:
     class: DeepLTranslator
@@ -21,7 +20,7 @@ pipeline:
     args:
       font_file: PATH TO FONT FILE HERE
   ocr:
-    class: MangaOcr
+    class: MangaOCR
     args:
       device: cuda
   color_detector:

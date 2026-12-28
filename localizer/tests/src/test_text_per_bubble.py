@@ -1,5 +1,4 @@
 import json
-from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -18,7 +17,7 @@ from comic_localizer.core.plugin import (
     Segmenter,
 )
 from comic_localizer.pipelines.image_to_image import ImageToImagePipeline
-from comic_localizer.segmentation import text_mask, yolo
+from comic_localizer.segmentation import text_mask
 from torch.nn.functional import max_pool2d
 
 type Box = tuple[int, int, int, int]
@@ -60,25 +59,6 @@ def ink_shapes(page: np.ndarray) -> list[np.ndarray]:
     return [shape.reshape(-1, 2) for shape in shapes]
 
 
-class FakeYolo:
-    """Stands in for the model: finds each connected dark shape of the page"""
-
-    times_found = 1
-
-    def __init__(self, **_options) -> None:
-        pass
-
-    def predict(self, frames, **_options):
-        for frame in frames:
-            shapes = ink_shapes(frame) * self.times_found
-            yield SimpleNamespace(
-                masks=SimpleNamespace(
-                    xy=[shape.astype(np.float32) for shape in shapes]
-                ),
-                boxes=SimpleNamespace(conf=torch.full((len(shapes),), 0.9)),
-            )
-
-
 class FakeTextMask:
     """Stands in for the model: finds all dark pixels that are not padding"""
 
@@ -91,11 +71,8 @@ class FakeTextMask:
         return max_pool2d(is_ink, 2 * MARGIN + 1, stride=1, padding=MARGIN)
 
 
-@pytest.fixture(params=["yolo", "text_mask"])
-def segmenter(request, monkeypatch, tmp_path) -> Segmenter:
-    if request.param == "yolo":
-        monkeypatch.setattr(yolo, "YOLO", FakeYolo)
-        return yolo.YoloSegmenter("model.pt", torch.device("cpu"))
+@pytest.fixture
+def segmenter(monkeypatch, tmp_path) -> Segmenter:
     meta = tmp_path / "tm_meta.json"
     meta.write_text(json.dumps({"imgsz": MODEL_SIZE}))
     monkeypatch.setattr("huggingface_hub.hf_hub_download", lambda *_, **__: str(meta))
@@ -175,8 +152,7 @@ async def test_each_ocr_image_shows_only_the_text_of_its_own_bubble(segmenter, b
 
 
 @pytest.mark.asyncio
-async def test_text_found_twice_is_read_and_removed(segmenter, monkeypatch):
-    monkeypatch.setattr(FakeYolo, "times_found", 2)
+async def test_text_in_two_bubbles_is_read_and_removed(segmenter):
     page = page_with([*LEFT_LETTERS, LEFT_LETTER_IN_BOTH, *RIGHT_LETTERS])
 
     images = await ocr_images(page, OVERLAPPING, segmenter)

@@ -1,8 +1,8 @@
-"""Real detectors on long strips of labelled pages.
+"""Real models on long strips of labelled pages.
 
 Neither is in git. Put them in localizer/tests/.local:
 - labelled-pages.cvlabel, a file from the labelling tool
-- detectors/*.pt, YOLO models that find bubbles
+- detectors/*.pt2, models for ExportedDetector
 """
 
 import json
@@ -16,12 +16,12 @@ import numpy as np
 import pytest
 import torch
 from comic_localizer.core.constants import DetectionType
+from comic_localizer.detection.exported import ExportedDetector
 from comic_localizer.detection.pieces import shared_area
-from comic_localizer.detection.yolo import YoloDetector
 
 LOCAL = Path(__file__).parents[1] / ".local"
 LABELLED_PAGES = LOCAL / "labelled-pages.cvlabel"
-DETECTORS = sorted((LOCAL / "detectors").glob("*.pt"))
+DETECTORS = sorted((LOCAL / "detectors").glob("*.pt2"))
 STRIP_SERIES = "-ko"
 PAGES_AND_SEEDS = [(10, 1), (10, 2), (5, 3), (5, 4)]
 
@@ -75,8 +75,8 @@ def covers_same_area(box: np.ndarray, other: np.ndarray) -> bool:
 
 
 @pytest.mark.skipif(
-    not (LABELLED_PAGES.is_file() and len(DETECTORS) >= 2),
-    reason="needs labelled pages and two detectors in localizer/tests/.local",
+    not (LABELLED_PAGES.is_file() and DETECTORS),
+    reason="needs labelled pages and a detector in localizer/tests/.local",
 )
 @pytest.mark.asyncio
 async def test_bubbles_on_long_strips_are_found():
@@ -89,7 +89,7 @@ async def test_bubbles_on_long_strips_are_found():
     assert labelled == 131
 
     for model in DETECTORS:
-        detector = YoloDetector(str(model), torch.device("cpu"))
+        detector = ExportedDetector(str(model), torch.device("cpu"))
         found = 0
         for page, bubbles in strips:
             [results] = await detector([page])

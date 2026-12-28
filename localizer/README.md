@@ -9,6 +9,18 @@ uv sync
 
 This default install is CPU-compatible.
 
+### After removing ultralytics
+If you installed an earlier version, `cv2` can stop working after the update. This repairs it:
+
+```bash
+uv sync --reinstall-package opencv-python-headless
+```
+
+The same command works in `cli` and `ui`.
+
+## Detection model
+`ExportedDetector` needs a detection model as a `.pt2` file, set with `model_path`. [ARCHITECTURE.md](ARCHITECTURE.md#model-files) describes the file and how to make one.
+
 ## Optional: CUDA PyTorch
 If you want CUDA-enabled PyTorch, install the matching CUDA wheel after syncing dependencies.
 
@@ -52,10 +64,10 @@ drawer:
 A value that is not `automatic` applies to every text, whatever its language is.
 
 ### Compare it with `HorizontalDrawer`
-Run from the project root. It needs a folder of pages, a font and the YOLO models.
+Run from the project root. It needs a folder of pages, a font and a detection model.
 
 ```bash
-uv run --locked --project localizer/tests python localizer/scripts/compare_drawers.py --pages <folder> --font <file> --detector <model> --segmenter <model>
+uv run --locked --project localizer/tests python localizer/scripts/compare_drawers.py --pages <folder> --font <file> --detector <model.pt2>
 ```
 
 It prints the time per page, the font sizes and the texts not drawn or changed. The report and a side by side picture of each page go to `localizer/.local/drawer-comparison`.

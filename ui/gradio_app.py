@@ -110,8 +110,13 @@ def _from_yaml(file, config: dict):
     config = {s: dict(v) for s, v in config.items()}
     for stage, data in loaded.items():
         cls_name = (data or {}).get("class")
-        if stage not in PLUGINS or cls_name not in PLUGINS[stage]:
+        if stage not in PLUGINS or cls_name in (None, "Default"):
             continue
+        if cls_name not in PLUGINS[stage]:
+            raise gr.Error(
+                f"There is no {stage} named {cls_name}. "
+                f"Use one of: {', '.join(PLUGINS[stage])}"
+            )
         cls = PLUGINS[stage][cls_name]
         config[stage] = {
             "class": cls_name,
@@ -202,4 +207,6 @@ def build() -> gr.Blocks:
 
 
 if __name__ == "__main__":
-    build().launch(inbrowser=True, server_port=5000, theme=gr.themes.Soft())
+    build().launch(
+        inbrowser=True, server_port=5000, theme=gr.themes.Soft(), show_error=True
+    )

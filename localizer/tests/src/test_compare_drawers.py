@@ -30,8 +30,7 @@ class BubblesOnMarkedPages(Detector):
 
 
 class NoSegments(Segmenter):
-    def __init__(self, model_path: str) -> None:
-        super().__init__()
+    """Stands in for a model that is downloaded"""
 
 
 @pytest.fixture
@@ -42,8 +41,8 @@ def script(monkeypatch: pytest.MonkeyPatch):
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
-    monkeypatch.setattr(module, "YoloDetector", BubblesOnMarkedPages)
-    monkeypatch.setattr(module, "YoloSegmenter", NoSegments)
+    monkeypatch.setattr(module, "ExportedDetector", BubblesOnMarkedPages)
+    monkeypatch.setattr(module, "TextMaskSegmenter", NoSegments)
     return module
 
 
@@ -68,7 +67,7 @@ def run(script, pages: Path, output: Path) -> None:
     script.main(
         [
             *("--pages", str(pages), "--font", str(FONT)),
-            *("--detector", "detector.pt", "--segmenter", "segmenter.pt"),
+            *("--detector", "detector.pt2"),
             *("--output", str(output)),
         ]
     )
