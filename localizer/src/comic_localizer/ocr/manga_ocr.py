@@ -10,7 +10,7 @@ from comic_localizer.utils import cv2_to_pil, get_default_torch_device
 import asyncio
 from transformers import (
     AutoImageProcessor,
-    AutoTokenizer,
+    BertJapaneseTokenizer,
     VisionEncoderDecoderModel,
     GenerationMixin,
 )
@@ -30,7 +30,9 @@ class MangaOCR(OCR):
     ) -> None:
         super().__init__()
         self.processor = AutoImageProcessor.from_pretrained(model_url, use_fast=True)
-        self.tokenizer = AutoTokenizer.from_pretrained(model_url)
+        self.tokenizer = BertJapaneseTokenizer.from_pretrained(  # pyright: ignore[reportUnknownMemberType]
+            model_url
+        )
         self.model = _MangaOcrModel.from_pretrained(model_url)
         self.model.to(device)
         self.device = device
