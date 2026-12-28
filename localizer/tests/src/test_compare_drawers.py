@@ -11,7 +11,7 @@ from comic_localizer.core.plugin import DetectionResult, Detector, Segmenter
 
 ROOT = Path(__file__).parents[3]
 FONT = ROOT / "fonts/reiko.ttf"
-SIZE = (400, 300)
+SIZE = (1600, 1200)
 
 
 class BubblesOnMarkedPages(Detector):
@@ -93,7 +93,7 @@ def test_command_prints_times_sizes_and_problems(
     assert printed.index("| 2.png") < printed.index("| 10.png")
     assert (
         "| 2: I told you not to come here alone. | 25x25 "
-        "| not drawn (does not fit, no message) | not drawn (too_long_at_min_size) |"
+        "| not drawn (does not fit at the smallest font size) | not drawn (too_long_at_min_size) |"
     ) in printed
     assert re.search(
         r"\| 1: What\u0915\?! \| \d+x\d+ \| size [\d.]+ "

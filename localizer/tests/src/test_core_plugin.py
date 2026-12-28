@@ -11,6 +11,7 @@ from comic_localizer.core.plugin import (
     DetectionResult,
     Detector,
     Drawer,
+    Drawn,
     OCR,
     OcrResult,
     Segmenter,
@@ -67,10 +68,11 @@ async def test_base_cleaner_drawer_color_detector_contracts():
     assert isinstance(colors[0], ColorDetectionResult)
 
     polygon = np.array([[0, 0], [5, 0], [5, 3]], dtype=np.int32)
-    [(picture, drawn_mask)] = await drawer([polygon], [], colors)
-    assert picture.shape == (4, 6, 3)
-    assert drawn_mask.shape == (4, 6)
-    assert not drawn_mask.any()
+    [drawn] = await drawer([polygon], [], colors, [30])
+    assert isinstance(drawn, Drawn)
+    assert drawn.picture.shape == (4, 6, 3)
+    assert drawn.mask.shape == (4, 6)
+    assert not drawn.mask.any()
 
 
 def test_color_detection_result_defaults_to_inverse_outline_color():

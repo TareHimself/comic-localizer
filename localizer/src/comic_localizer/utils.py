@@ -23,6 +23,9 @@ _perf_enabled = False
 
 OUTLINE_SEARCH_SIZE = 256
 SLIVER_SHARE = 1 / 32
+USUAL_PAGE_HEIGHT = 1600
+USUAL_MAX_FONT_SIZE = 30
+MAX_PAGE_ASPECT = 1.6
 
 
 class PerfContext:
@@ -556,6 +559,12 @@ def maximal_rectangle(grid: np.ndarray) -> np.ndarray:
             sp += 1
 
     return np.array([best_x, best_y, best_w, best_h], dtype=np.int64)
+
+
+def max_font_size_for_page(height: int, width: int) -> float:
+    """Long strips count as a page of the usual shape, or their text would be huge"""
+    page_height = min(height, MAX_PAGE_ASPECT * width)
+    return USUAL_MAX_FONT_SIZE * page_height / USUAL_PAGE_HEIGHT
 
 
 def polygon_size(polygon: Polygon) -> tuple[int, int]:

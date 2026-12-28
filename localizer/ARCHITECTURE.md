@@ -55,7 +55,7 @@ implementation and an async `__call__` entry point:
 | `ColorDetector` | `(text, cleaned, original) -> list[ColorDetectionResult]`                        | Text + outline RGB color to draw with |
 | `OCR`           | `(batch of cropped sections) -> list[OcrResult]`                                 | Extracted text + detected language per section |
 | `Translator`    | `(batch of OcrResult) -> list[TranslatorResult]`                                 | Translated text + target language per section |
-| `Drawer`        | `(polygons, translations, colors) -> list[(drawn_image, drawn_mask)]`             | Rendered translated text plus an alpha mask for compositing |
+| `Drawer`        | `(polygons, translations, colors, max_font_sizes) -> list[Drawn \| NotDrawn]` | `Drawn`: a picture of the text and its mask. `NotDrawn`: the reason, and the original stays. `max_font_sizes` has the largest size of each text in pixels of the page, from `max_font_size_for_page` |
 
 ## The two packages
 
@@ -302,19 +302,22 @@ flowchart TD
     H -- No --> I["extract_detected_sections_batched\nper detection: raw crop, cleaned crop,\nmask and OCR image of its own text, bubble polygon"]
     I --> J["OCR(section.text for each section)"]
     J --> K{"OCR text\nnon-empty?"}
-    K -- No --> DROP["Drop section\n(cleaned background is kept as-is)"]
+    K -- No --> DROP["Drop section\n(the original stays)"]
     K -- Yes --> L["Translator(ocr_results)"]
     L --> M{"Translation\nnon-empty?"}
     M -- No --> DROP
     M -- Yes --> N["ColorDetector(text, cleaned_section, section)\n-> text + outline color"]
     N --> N2["keep_polygons_apart_batched\nper page: cut the area that two\npolygons share down its middle"]
-    N2 --> O["Drawer.draw(polygon, translation, color)\n-> (drawn_image, drawn_alpha_mask)"]
-    O --> P["composite_drawn_sections:\n1) paste cleaned_section into section\n2) alpha-blend drawn text over draw_bbox\n   using drawn_alpha_mask"]
+    N2 --> O["Drawer.draw(polygon, translation, color,\nlargest font size for the page)"]
+    O --> Q{"Drawn?"}
+    Q -- "NotDrawn(reason)" --> WARN["Log a warning\n(the original stays)"]
+    Q -- "Drawn(picture, mask)" --> P["composite_drawn_sections:\n1) paste cleaned_section into section\n2) alpha-blend drawn text over draw_bbox\n   using its mask"]
     P --> OUT["Final translated frame"]
 
     PASS --> RESULT["Output batch"]
     CLEANONLY --> RESULT
     DROP --> RESULT
+    WARN --> RESULT
     OUT --> RESULT
 ```
 

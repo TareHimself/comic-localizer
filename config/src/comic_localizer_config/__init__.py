@@ -3,6 +3,7 @@ from comic_localizer_config.errors import ConfigError
 from comic_localizer_config.installed import add_installed
 from comic_localizer_config.options import (
     Choice,
+    Decimal,
     Device,
     Integer,
     Language,
@@ -16,6 +17,7 @@ from comic_localizer_config.registry import Entry, Registry
 __all__ = [
     "Choice",
     "ConfigError",
+    "Decimal",
     "Device",
     "Entry",
     "Integer",

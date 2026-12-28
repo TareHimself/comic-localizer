@@ -20,6 +20,9 @@ from comic_localizer.core.plugin import (
     ColorDetectionResult,
     Detector,
     Drawer,
+    Drawn,
+    DrawResult,
+    NotDrawn,
     OcrResult,
     Segmenter,
     Translator,
@@ -27,11 +30,12 @@ from comic_localizer.core.plugin import (
 )
 from comic_localizer.core.typing import Polygon
 from comic_localizer.detection.exported import ExportedDetector
-from comic_localizer.drawing.horizontal import HorizontalDrawer
+from comic_localizer.drawing.horizontal import DOES_NOT_FIT, HorizontalDrawer
 from comic_localizer.drawing.polyglyph import (
     DrawnText,
     PolyglyphDrawer,
-    describe_problem,
+    draw_result,
+    name_letters,
 )
 from comic_localizer.ocr.debug import DebugOCR
 from comic_localizer.pipelines.image_to_image import (
@@ -41,8 +45,6 @@ from comic_localizer.pipelines.image_to_image import (
 )
 from comic_localizer.segmentation.text_mask import TextMaskSegmenter
 from comic_localizer.utils import (
-    find_best_font_size,
-    largest_rectangle_inside,
     natural_sort_key,
     polygon_size,
 )
@@ -53,11 +55,6 @@ Image = NDArray[np.uint8]
 DEFAULT_OUTPUT = Path(__file__).parents[1] / ".local" / "drawer-comparison"
 PAGE_ENDINGS = {".jpg", ".jpeg", ".png", ".webp"}
 ROUNDS = 5
-MAX_FONT_SIZE = 30
-MIN_FONT_SIZE = 5
-LINE_SPACING = 2
-MARGIN = 3
-HORIZONTAL_START_SIZE = 20
 TITLE_HEIGHT = 40
 LINES = [
     "What?!",
@@ -78,7 +75,6 @@ KNOWN_DIFFERENCES = """\
 
 - `HorizontalDrawer` fits the text into the largest rectangle inside the bubble. `PolyglyphDrawer` fills the shape of the bubble.
 - `HorizontalDrawer` draws a placeholder for a letter the font does not have. `PolyglyphDrawer` removes the letter and reports it.
-- `HorizontalDrawer` leaves out a text that does not fit without a message.
 - `HorizontalDrawer` takes the line height from the letters in the line. Polyglyph takes it from the font, so its lines are further apart.
 - `HorizontalDrawer` adds the outline once per letter when it estimates a line's width, so it breaks lines earlier.
 - `HorizontalDrawer` splits a word at most once, so a long word gets a small font size.
@@ -92,6 +88,7 @@ class DrawerInput:
     polygons: list[Polygon]
     translations: list[TranslatorResult]
     colors: list[ColorDetectionResult]
+    max_font_sizes: list[float]
 
 
 @dataclass(frozen=True)
@@ -100,11 +97,6 @@ class PreparedPage:
     image: Image
     sections: list[FrameSection]
     drawer_input: DrawerInput
-
-
-@dataclass(frozen=True)
-class NotDrawn:
-    reason: str
 
 
 type FontSize = float | NotDrawn
@@ -116,7 +108,7 @@ class ComparedText:
     area: str
     horizontal: FontSize
     polyglyph: FontSize
-    polyglyph_problem: str | None
+    letters_without_font: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -152,9 +144,10 @@ class InputRecorder(Drawer):
         polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
-    ) -> list[tuple[Image, Image]]:
-        self.recorded = DrawerInput(polygons, translations, colors)
-        return await super().draw(polygons, translations, colors)
+        max_font_sizes: list[float],
+    ) -> list[DrawResult]:
+        self.recorded = DrawerInput(polygons, translations, colors, max_font_sizes)
+        return await super().draw(polygons, translations, colors, max_font_sizes)
 
 
 class PagePreparation(ImageToImagePipeline):
@@ -175,9 +168,9 @@ class PagePreparation(ImageToImagePipeline):
 
     @override
     def composite_drawn_sections(
-        self, sections: list[tuple[FrameSection, Image, Image]]
+        self, sections: list[tuple[FrameSection, Drawn]]
     ) -> None:
-        self.sections = [section for section, _, _ in sections]
+        self.sections = [section for section, _ in sections]
 
     async def prepare(self, name: str, image: Image) -> PreparedPage | None:
         self.recorder.recorded = None
@@ -203,7 +196,7 @@ def find_pages(folder: Path) -> list[Path]:
     return sorted(pages, key=lambda path: natural_sort_key(path.name))
 
 
-def put_on_page(page: PreparedPage, drawn: list[tuple[Image, Image]]) -> Image:
+def put_on_page(page: PreparedPage, results: list[DrawResult]) -> Image:
     result = page.image.copy()
 
     def on_result(section: FrameSection) -> FrameSection:
@@ -222,8 +215,9 @@ def put_on_page(page: PreparedPage, drawn: list[tuple[Image, Image]]) -> Image:
 
     ImageToImagePipeline().composite_drawn_sections(
         [
-            (on_result(section), picture, mask)
-            for section, (picture, mask) in zip(page.sections, drawn, strict=True)
+            (on_result(section), drawn)
+            for section, drawn in zip(page.sections, results, strict=True)
+            if isinstance(drawn, Drawn)
         ]
     )
     return result
@@ -248,7 +242,9 @@ def save_side_by_side(path: Path, horizontal: Image, polyglyph: Image) -> None:
 
 async def time_drawing(drawer: Drawer, given: DrawerInput) -> float:
     start = time.perf_counter()
-    await drawer.draw(given.polygons, given.translations, given.colors)
+    await drawer.draw(
+        given.polygons, given.translations, given.colors, given.max_font_sizes
+    )
     return (time.perf_counter() - start) * 1000
 
 
@@ -269,67 +265,39 @@ async def time_both(
     return median(first for first, _ in rounds), median(second for _, second in rounds)
 
 
-def rectangle_size(polygon: Polygon) -> tuple[int, int]:
-    """Width and height of the rectangle that HorizontalDrawer fits the text into"""
-    x1, y1, x2, y2 = map(int, largest_rectangle_inside(polygon))
-    return x2 - x1, y2 - y1
-
-
 def horizontal_font_size(
     drawer: HorizontalDrawer,
-    font: Path,
-    rectangle: tuple[int, int],
+    polygon: Polygon,
     translation: TranslatorResult,
     color: ColorDetectionResult,
+    max_font_size: float,
 ) -> FontSize:
-    """Repeats the search in HorizontalDrawer.draw_text, which does not report its result"""
-    width, height = rectangle
-    fit = find_best_font_size(
-        translation.text,
-        str(font),
-        (width - 2 * MARGIN, height - 2 * MARGIN),
-        HORIZONTAL_START_SIZE,
-        max_font_size=MAX_FONT_SIZE,
-        min_font_size=MIN_FONT_SIZE,
-        line_spacing=LINE_SPACING,
-        hyphenator=drawer.hyphenator,
-        outline_size=color.outline_size,
-    )
-    return (
-        NotDrawn("not drawn (does not fit, no message)")
-        if fit is None
-        else fit.font_size
-    )
+    fit = drawer.fit_text(polygon, translation, color, max_font_size)
+    return NotDrawn(DOES_NOT_FIT) if fit is None else fit.font_size
 
 
 def polyglyph_font_size(text: DrawnText) -> FontSize:
-    if isinstance(text.result, pg.DrawError):
-        return NotDrawn(describe_problem(text) or text.result.reason)
+    drawn = draw_result(text)
+    if isinstance(drawn, NotDrawn):
+        return drawn
+    assert isinstance(text.result, pg.Layout)
     return text.result.size
 
 
 class Comparison:
     def __init__(self, font: Path, output: Path) -> None:
-        self.font = font
         self.output = output
-        self.horizontal = HorizontalDrawer(
-            str(font),
-            max_font_size=MAX_FONT_SIZE,
-            min_font_size=MIN_FONT_SIZE,
-            line_spacing=LINE_SPACING,
-            margin=MARGIN,
-        )
-        self.polyglyph = PolyglyphDrawer(
-            [str(font)],
-            max_font_size=MAX_FONT_SIZE,
-            min_font_size=MIN_FONT_SIZE,
-            line_spacing=LINE_SPACING,
-            margin=MARGIN,
-        )
+        self.horizontal = HorizontalDrawer(str(font))
+        self.polyglyph = PolyglyphDrawer([str(font)])
 
     async def compare(self, page: PreparedPage) -> ComparedPage:
         given = page.drawer_input
-        inputs = (given.polygons, given.translations, given.colors)
+        inputs = (
+            given.polygons,
+            given.translations,
+            given.colors,
+            given.max_font_sizes,
+        )
         save_side_by_side(
             self.output / f"{page.name}.png",
             put_on_page(page, await self.horizontal.draw(*inputs)),
@@ -344,24 +312,25 @@ class Comparison:
 
     def compare_texts(self, given: DrawerInput) -> list[ComparedText]:
         drawn = self.polyglyph.draw_texts(
-            given.polygons, given.translations, given.colors
+            given.polygons, given.translations, given.colors, given.max_font_sizes
         )
         return [
             ComparedText(
                 translation.text,
                 describe_size(polygon_size(polygon)),
                 horizontal_font_size(
-                    self.horizontal,
-                    self.font,
-                    rectangle_size(polygon),
-                    translation,
-                    color,
+                    self.horizontal, polygon, translation, color, max_font_size
                 ),
                 polyglyph_font_size(text),
-                describe_problem(text),
+                text.removed_letters,
             )
-            for polygon, translation, color, text in zip(
-                given.polygons, given.translations, given.colors, drawn, strict=True
+            for polygon, translation, color, max_font_size, text in zip(
+                given.polygons,
+                given.translations,
+                given.colors,
+                given.max_font_sizes,
+                drawn,
+                strict=True,
             )
         ]
 
@@ -372,13 +341,16 @@ def table(header: list[str], rows: list[list[str]]) -> str:
 
 
 def show(size: FontSize) -> str:
-    return size.reason if isinstance(size, NotDrawn) else f"size {size:.1f}"
+    if isinstance(size, NotDrawn):
+        return f"not drawn ({size.reason})"
+    return f"size {size:.1f}"
 
 
 def show_polyglyph(text: ComparedText) -> str:
-    if isinstance(text.polyglyph, NotDrawn) or text.polyglyph_problem is None:
+    if isinstance(text.polyglyph, NotDrawn) or not text.letters_without_font:
         return show(text.polyglyph)
-    return f"{show(text.polyglyph)}, {text.polyglyph_problem}"
+    letters = name_letters(text.letters_without_font)
+    return f"{show(text.polyglyph)}, drawn without {letters}"
 
 
 def mean_sizes(texts: list[ComparedText]) -> list[str]:
@@ -398,7 +370,7 @@ def write_report(pages: list[ComparedPage], pages_without_text: list[str]) -> st
     missed_by_horizontal = sum(isinstance(text.horizontal, NotDrawn) for text in texts)
     missed_by_polyglyph = sum(isinstance(text.polyglyph, NotDrawn) for text in texts)
     changed = sum(
-        text.polyglyph_problem is not None and not isinstance(text.polyglyph, NotDrawn)
+        bool(text.letters_without_font) and not isinstance(text.polyglyph, NotDrawn)
         for text in texts
     )
     horizontal_size, polyglyph_size = mean_sizes(texts)
@@ -448,7 +420,8 @@ def write_report(pages: list[ComparedPage], pages_without_text: list[str]) -> st
             for page in pages
             for number, text in enumerate(page.texts, start=1)
             if isinstance(text.horizontal, NotDrawn)
-            or text.polyglyph_problem is not None
+            or isinstance(text.polyglyph, NotDrawn)
+            or text.letters_without_font
         ],
     )
     return "\n".join(
@@ -456,8 +429,7 @@ def write_report(pages: list[ComparedPage], pages_without_text: list[str]) -> st
             "# HorizontalDrawer and PolyglyphDrawer",
             "",
             f"{len(pages)} pages, {len(texts)} texts, {ROUNDS} rounds. "
-            f"Font size {MIN_FONT_SIZE} to {MAX_FONT_SIZE}, line spacing {LINE_SPACING}, "
-            f"margin {MARGIN}. The time of a page is the median round.",
+            "Sizes follow the page, with the default settings. The time of a page is the median round.",
             "",
             summary,
             f"Pages without text: {', '.join(pages_without_text) or 'none'}",

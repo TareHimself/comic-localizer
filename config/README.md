@@ -51,6 +51,7 @@ detector = registry.build({"class": "MyDetector", "args": {"model_path": "model.
 |---|---|
 | `Text` | text |
 | `Integer` | a whole number |
+| `Decimal` | a number, such as `1.2` |
 | `Toggle` | `True` or `False` |
 | `Choice` | the chosen value. Forms offer `choices`, but a file can name another value, so check it in your class |
 | `Language` | a language code. `Japanese` becomes `ja` |

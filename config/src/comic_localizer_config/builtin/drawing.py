@@ -2,7 +2,14 @@ from importlib.util import find_spec
 
 from comic_localizer.drawing.horizontal import HorizontalDrawer
 
-from comic_localizer_config.options import Choice, Integer, Text, Toggle
+from comic_localizer_config.options import (
+    Choice,
+    Decimal,
+    Integer,
+    Option,
+    Text,
+    Toggle,
+)
 from comic_localizer_config.registry import Registry
 
 FONT_SEPARATOR = ";"
@@ -14,24 +21,41 @@ def add_drawers(registry: Registry) -> None:
         label="Horizontal",
         options=[
             Text("font_file", "Font File", "The font file to draw with"),
-            Integer(
-                "max_font_size",
-                "Max Font Size",
-                "The max font size for the sizing algorithm",
-                30,
-            ),
-            Integer(
-                "min_font_size",
-                "Min Font Size",
-                "The min font size for the sizing algorithm",
-                5,
-            ),
-            Integer("line_spacing", "Line Spacing", "Space between lines", 2),
-            Integer("margin", "Margin", default=3),
+            *_size_options(),
         ],
     )
     if find_spec("polyglyph") is not None:
         _add_polyglyph(registry)
+
+
+def _size_options() -> list[Option]:
+    return [
+        Decimal(
+            "font_scale",
+            "Font Scale",
+            "Makes the largest text bigger or smaller. At 1 it is 30 pixels on a page "
+            "that is 1600 pixels high, and it follows the size of the page",
+            1,
+        ),
+        Integer(
+            "min_font_size_percent",
+            "Min Font Size",
+            "The smallest font size, in percent of the largest one",
+            17,
+        ),
+        Integer(
+            "line_spacing_percent",
+            "Line Spacing",
+            "Space between lines, in percent of the largest font size",
+            7,
+        ),
+        Integer(
+            "margin_percent",
+            "Margin",
+            "Space around the text, in percent of the largest font size",
+            10,
+        ),
+    ]
 
 
 def _add_polyglyph(registry: Registry) -> None:
@@ -49,21 +73,7 @@ def _add_polyglyph(registry: Registry) -> None:
                 "A letter that the first one lacks comes from the next one that has it",
                 read=split_font_files,
             ),
-            Integer(
-                "max_font_size", "Max Font Size", "The largest font size, in pixels", 30
-            ),
-            Integer(
-                "min_font_size", "Min Font Size", "The smallest font size, in pixels", 5
-            ),
-            Integer(
-                "line_spacing", "Line Spacing", "Space between lines, in pixels", 2
-            ),
-            Integer(
-                "margin",
-                "Margin",
-                "Space between the text and the edge of the bubble, in pixels",
-                3,
-            ),
+            *_size_options(),
             Integer(
                 "outline_percent",
                 "Outline",
