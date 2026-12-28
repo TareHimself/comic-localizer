@@ -9,7 +9,6 @@ import pytest
 import torch
 from comic_localizer.core.constants import DetectionType
 from comic_localizer.detection.exported import ExportedDetector
-from comic_localizer.drawing.horizontal import HorizontalDrawer
 from comic_localizer.pipelines.image_to_image import STAGES
 from comic_localizer.segmentation.text_mask import TextMaskSegmenter
 from pages import FONT
@@ -30,10 +29,10 @@ PATCHES = {
     "max_group_pixels": 16777216,
 }
 FONT_SIZES = {
-    "max_font_size": 30,
-    "min_font_size": 5,
-    "line_spacing": 2,
-    "margin": 3,
+    "font_scale": 1,
+    "min_font_size_percent": 17,
+    "line_spacing_percent": 7,
+    "margin_percent": 10,
 }
 GPT = "gpt-5-nano-2025-08-07"
 # The state before the options moved out of comic-localizer
@@ -153,7 +152,6 @@ WITHOUT_OPTION = {
     "HorizontalDrawer": {"hyphenator"},
 }
 OTHER_DEFAULT_IN_CODE = {
-    ("HorizontalDrawer", "max_font_size"): 20,
     ("TextMaskSegmenter", "revision"): "",
 }
 
@@ -202,11 +200,6 @@ def test_options_match_the_arguments_of_the_class(entry):
 
 
 def test_an_option_left_out_gets_the_default_of_the_ui(monkeypatch):
-    drawer = REGISTRY.build({"class": "HorizontalDrawer", "args": {"font_file": FONT}})
-    assert isinstance(drawer, HorizontalDrawer)
-    shown = REGISTRY.entry("HorizontalDrawer").values({})
-    assert drawer.max_font_size == shown["max_font_size"] == 30
-
     revisions = []
     monkeypatch.setattr(
         TextMaskSegmenter,
@@ -327,3 +320,14 @@ def test_local_translators_say_that_the_model_has_to_know_the_language(name: str
     options = {option.name: option for option in REGISTRY.entry(name).options}
     for setting in ("input_language", "output_language"):
         assert options[setting].description.endswith("The model has to know it")
+
+
+DRAWER_FONTS = {"HorizontalDrawer": "font_file", "PolyglyphDrawer": "font_files"}
+
+
+@pytest.mark.parametrize("name", DRAWER_FONTS)
+@pytest.mark.parametrize("scale", [0, -1.5])
+def test_a_font_scale_that_is_not_more_than_0_is_refused(name: str, scale: float):
+    args = {DRAWER_FONTS[name]: FONT, "font_scale": scale}
+    with pytest.raises(ValueError, match="font_scale has to be more than 0"):
+        REGISTRY.build({"class": name, "args": args})

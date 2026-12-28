@@ -7,6 +7,9 @@ from comic_localizer.core.plugin import (
     SegmentationResult,
     Cleaner,
     Drawer,
+    DrawResult,
+    Drawn,
+    NotDrawn,
     OCR,
     ColorDetector,
     TranslatorResult,
@@ -14,14 +17,18 @@ from comic_localizer.core.plugin import (
 import numpy as np
 import cv2
 import asyncio
+import logging
 from comic_localizer.core.typing import Polygon, Vector4i
 from comic_localizer.pipelines.ocr_image import text_on_flat_color
 from comic_localizer.utils import (
     cut_shared_areas,
     find_bubble_polygon,
+    max_font_size_for_page,
     perf_async,
     polygon_size,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class FrameSection:
@@ -257,38 +264,60 @@ class ImageToImagePipeline(Pipeline):
             ]
         )
 
-    def check_drawn_sizes(
+    def check_drawn_size(
+        self, section: FrameSection, translation: TranslatorResult, drawn: Drawn
+    ):
+        size = polygon_size(section.polygon)
+        picture, mask = drawn.picture, drawn.mask
+        if picture.shape != (*size, 3) or mask.shape != size:
+            raise ValueError(
+                f'{type(self.drawer).__name__}: text "{translation.text}" needs a '
+                f"{describe_size(size)} RGB picture and a mask of the same size, got "
+                f"picture {describe_size(picture.shape)}, mask {describe_size(mask.shape)}"
+            )
+
+    def warn_not_drawn(
+        self, section: FrameSection, translation: TranslatorResult, reason: str
+    ):
+        logger.warning(
+            '%s: text not drawn (%s), area %s: "%s"',
+            type(self.drawer).__name__,
+            reason,
+            describe_size(polygon_size(section.polygon)),
+            translation.text,
+        )
+
+    def keep_drawn_sections(
         self,
         sections: list[FrameSection],
         translations: list[TranslatorResult],
-        drawn_results: list[tuple[np.ndarray, np.ndarray]],
-    ):
-        for section, translation, (picture, mask) in zip(
-            sections, translations, drawn_results, strict=True
+        results: list[DrawResult],
+    ) -> list[tuple[FrameSection, Drawn]]:
+        """Warns about every other section, and its original text stays on the page"""
+        kept: list[tuple[FrameSection, Drawn]] = []
+        for section, translation, result in zip(
+            sections, translations, results, strict=True
         ):
-            size = polygon_size(section.polygon)
-            if picture.shape != (*size, 3) or mask.shape != size:
-                raise ValueError(
-                    f'{type(self.drawer).__name__}: text "{translation.text}" needs a '
-                    f"{describe_size(size)} RGB picture and a mask of the same size, got "
-                    f"picture {describe_size(picture.shape)}, mask {describe_size(mask.shape)}"
-                )
+            if isinstance(result, NotDrawn):
+                self.warn_not_drawn(section, translation, result.reason)
+            else:
+                self.check_drawn_size(section, translation, result)
+                kept.append((section, result))
+        return kept
 
-    def composite_drawn_sections(
-        self, sections: list[tuple[FrameSection, np.ndarray, np.ndarray]]
-    ):
-        for section, _, _ in sections:
+    def composite_drawn_sections(self, sections: list[tuple[FrameSection, Drawn]]):
+        for section, _ in sections:
             section.section[:] = section.cleaned_section
 
-        for section, drawn, drawn_mask in sections:
+        for section, drawn in sections:
             x1, y1, x2, y2 = section.draw_bbox
 
             cleaned = section.source[y1:y2, x1:x2]
 
-            alpha = drawn_mask.astype(np.float32) / 255
+            alpha = drawn.mask.astype(np.float32) / 255
             alpha = alpha[..., None]  # from (h,w) to (h,w,1)
             section.source[y1:y2, x1:x2] = np.clip(
-                drawn * alpha + cleaned * (1.0 - alpha), 0, 255
+                drawn.picture * alpha + cleaned * (1.0 - alpha), 0, 255
             ).astype(np.uint8)
 
     @perf_async
@@ -421,16 +450,18 @@ class ImageToImagePipeline(Pipeline):
                     [section.polygon for section in sections],
                     translation_results,
                     color_detection_results,
+                    [
+                        max_font_size_for_page(*section.source.shape[:2])
+                        for section in sections
+                    ],
                 )
-
-                self.check_drawn_sizes(sections, translation_results, drawn_results)
 
                 frame_sections = [[] for _ in range(len(raw_translatable_frames))]
 
-                for section, drawn_result in zip(sections, drawn_results):
-                    frame_sections[section.source_index].append(
-                        (section, *drawn_result)
-                    )
+                for section, drawn in self.keep_drawn_sections(
+                    sections, translation_results, drawn_results
+                ):
+                    frame_sections[section.source_index].append((section, drawn))
 
                 await asyncio.gather(
                     *[

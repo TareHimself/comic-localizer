@@ -1,6 +1,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
+from math import isfinite
 from typing import Any, override
 
 import torch
@@ -87,6 +88,23 @@ class Integer(Option):
 
     @override
     def form_value(self, value: Any) -> int | None:
+        return None if is_blank(value) else self.read_value(value)
+
+
+@dataclass(frozen=True)
+class Decimal(Option):
+    @override
+    def read_value(self, value: Any) -> float:
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as error:
+            raise ValueError(f"has to be a number, not {_shown(value)}") from error
+        if not isfinite(number):
+            raise ValueError(f"has to be a number, not {_shown(value)}")
+        return number
+
+    @override
+    def form_value(self, value: Any) -> float | None:
         return None if is_blank(value) else self.read_value(value)
 
 

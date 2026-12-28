@@ -18,6 +18,7 @@ from dotenv import load_dotenv
 from comic_localizer.pipelines.image_to_image import STAGES, ImageToImagePipeline
 from comic_localizer_config import (
     Choice,
+    Decimal,
     ConfigError,
     Entry,
     Integer,
@@ -60,6 +61,8 @@ def _option_component(option: Option, value):
         return gr.Dropdown(list(option.choices), value=value, **shared)
     if isinstance(option, Integer):
         return gr.Number(value=value, precision=0, **shared)
+    if isinstance(option, Decimal):
+        return gr.Number(value=value, **shared)
     if isinstance(option, Toggle):
         return gr.Checkbox(value=bool(value), **shared)
     return gr.Textbox(value=value, **shared)
@@ -151,9 +154,7 @@ def build() -> gr.Blocks:
             def _render(*vals):
                 *picks, operation_val, cfg = vals
                 selected = dict(zip(PLUGINS, picks))
-                stages = (
-                    CLEAN_STAGES if operation_val == "Clean" else TRANSLATE_STAGES
-                )
+                stages = CLEAN_STAGES if operation_val == "Clean" else TRANSLATE_STAGES
 
                 with gr.Row():
                     run_btn = gr.Button("Run", variant="primary")

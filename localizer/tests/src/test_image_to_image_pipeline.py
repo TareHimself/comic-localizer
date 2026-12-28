@@ -11,6 +11,7 @@ from comic_localizer.core.plugin import (
     DetectionResult,
     Detector,
     Drawer,
+    Drawn,
     OCR,
     OcrResult,
     SegmentationResult,
@@ -76,9 +77,9 @@ class StubColorDetector(ColorDetector):
 
 
 class StubDrawer(Drawer):
-    async def draw(self, polygons, translations, colors):
+    async def draw(self, polygons, translations, colors, max_font_sizes):
         return [
-            (np.full((*size, 3), 200, np.uint8), np.full(size, 255, np.uint8))
+            Drawn(np.full((*size, 3), 200, np.uint8), np.full(size, 255, np.uint8))
             for size in map(polygon_size, polygons)
         ]
 
@@ -268,7 +269,7 @@ def test_composite_drawn_sections_overwrites_target_with_masked_drawn_pixels():
     drawn_mask = np.zeros((4, 4), dtype=np.uint8)
     drawn_mask[1:3, 1:3] = 255
 
-    pipeline.composite_drawn_sections([(section, drawn, drawn_mask)])
+    pipeline.composite_drawn_sections([(section, Drawn(drawn, drawn_mask))])
 
     assert np.array_equal(source[2, 2], DRAWN_PIXEL)
     assert np.array_equal(source[1, 1], np.array([100, 100, 100], dtype=np.uint8))

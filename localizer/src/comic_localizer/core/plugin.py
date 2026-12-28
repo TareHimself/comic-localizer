@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import numpy as np
 from comic_localizer.core.typing import Polygon, Vector4i, Vector3u8
 from comic_localizer.utils import (
@@ -129,6 +131,22 @@ class ColorDetector:
         return await self.detect_color(text, cleaned, original)
 
 
+@dataclass(frozen=True)
+class Drawn:
+    """An RGB picture and its mask, both as large as the polygon"""
+
+    picture: np.ndarray
+    mask: np.ndarray
+
+
+@dataclass(frozen=True)
+class NotDrawn:
+    reason: str
+
+
+type DrawResult = Drawn | NotDrawn
+
+
 class Drawer:
     def __init__(self) -> None:
         super().__init__()
@@ -138,10 +156,11 @@ class Drawer:
         polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
-    ) -> list[tuple[np.ndarray, np.ndarray]]:
-        """Returns an RGB picture and a mask per text, both as large as its polygon"""
+        max_font_sizes: list[float],
+    ) -> list[DrawResult]:
+        """`max_font_sizes` has the largest size of each text, in pixels of the page"""
         return [
-            (np.zeros((*size, 3), np.uint8), np.zeros(size, np.uint8))
+            Drawn(np.zeros((*size, 3), np.uint8), np.zeros(size, np.uint8))
             for size in map(polygon_size, polygons)
         ]
 
@@ -151,8 +170,9 @@ class Drawer:
         polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
-    ) -> list[tuple[np.ndarray, np.ndarray]]:
-        return await self.draw(polygons, translations, colors)
+        max_font_sizes: list[float],
+    ) -> list[DrawResult]:
+        return await self.draw(polygons, translations, colors, max_font_sizes)
 
 
 class DetectionResult:

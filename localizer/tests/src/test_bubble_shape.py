@@ -1,4 +1,5 @@
 import logging
+import re
 from itertools import combinations
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from comic_localizer.core.plugin import (
     DetectionResult,
     Detector,
     Drawer,
+    Drawn,
+    NotDrawn,
     OcrResult,
     TranslatorResult,
 )
@@ -42,7 +45,7 @@ SAME_BUBBLE: list[Box] = [(40, 60, 280, 240), (40, 60, 280, 240), (42, 61, 282, 
 APART: list[Box] = [(20, 20, 280, 200), (225, 165, 485, 345)]
 
 
-def construct_drawer(drawer: type[Drawer], **settings: int) -> Drawer:
+def construct_drawer(drawer: type[Drawer], **settings: float) -> Drawer:
     if drawer is HorizontalDrawer:
         return HorizontalDrawer(FONT, **settings)
     return PolyglyphDrawer([FONT], **settings)
@@ -79,20 +82,20 @@ class Recorder(Drawer):
         self.polygons: list[np.ndarray] = []
         self.masks: list[np.ndarray] = []
 
-    async def draw(self, polygons, translations, colors):
-        drawn = await self.drawer.draw(polygons, translations, colors)
+    async def draw(self, polygons, translations, colors, max_font_sizes):
+        drawn = await self.drawer.draw(polygons, translations, colors, max_font_sizes)
         self.polygons = polygons
-        self.masks = [mask for _, mask in drawn]
+        self.masks = [result.mask for result in drawn]
         return drawn
 
 
 class RecordingPipeline(ImageToImagePipeline):
     def composite_drawn_sections(self, sections):
         self.text_on_page = []
-        for section, _, mask in sections:
+        for section, drawn in sections:
             x1, y1, x2, y2 = section.draw_bbox
             page_mask = np.zeros(PAGE_SIZE, bool)
-            page_mask[y1:y2, x1:x2] = mask > 0
+            page_mask[y1:y2, x1:x2] = drawn.mask > 0
             self.text_on_page.append(page_mask)
         super().composite_drawn_sections(sections)
 
@@ -135,8 +138,11 @@ def test_text_in_a_round_bubble_is_larger_than_in_the_rectangle_inside_it():
         [[0, 0], [x2 - x1, 0], [x2 - x1, y2 - y1], [0, y2 - y1]], np.int32
     )
 
-    in_bubble, in_rectangle = PolyglyphDrawer([FONT], max_font_size=100).draw_texts(
-        [bubble, rectangle], [TranslatorResult(TEXT)] * 2, [BLACK_TEXT] * 2
+    in_bubble, in_rectangle = PolyglyphDrawer([FONT]).draw_texts(
+        [bubble, rectangle],
+        [TranslatorResult(TEXT)] * 2,
+        [BLACK_TEXT] * 2,
+        [100] * 2,
     )
 
     assert in_bubble.result.size > 1.1 * in_rectangle.result.size
@@ -157,9 +163,12 @@ def test_text_in_a_round_bubble_is_larger_than_in_the_rectangle_inside_it():
 async def test_text_keeps_the_margin_to_the_edge_of_the_bubble(
     polygon: np.ndarray, margin: int
 ):
-    [(_, mask)] = await PolyglyphDrawer([FONT], max_font_size=100, margin=margin).draw(
-        [polygon], [TranslatorResult(TEXT)], [BLACK_TEXT]
-    )
+    [drawn] = await PolyglyphDrawer(
+        [FONT], min_font_size_percent=5, margin_percent=margin
+    ).draw([polygon], [TranslatorResult(TEXT)], [BLACK_TEXT], [100])
+
+    assert isinstance(drawn, Drawn)
+    mask = drawn.mask
 
     shape = np.pad(fill_polygon(polygon, polygon_size(polygon)), 1).astype(np.uint8)
     to_edge = cv2.distanceTransform(shape, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
@@ -178,7 +187,7 @@ async def test_texts_of_joined_bubbles_do_not_overlap(
         for x1, y1, x2, y2 in boxes
     ]
     assert shared_pixels(outlines)[0] > 1000
-    pipeline = pipeline_for([boxes], construct_drawer(drawer, max_font_size=60))
+    pipeline = pipeline_for([boxes], construct_drawer(drawer, font_scale=6))
 
     await pipeline([page])
 
@@ -217,13 +226,15 @@ async def test_a_bubble_that_is_detected_more_than_once_gets_every_text(
 async def test_a_warning_names_the_size_of_the_bubble(
     caplog: pytest.LogCaptureFixture,
 ):
-    with caplog.at_level(logging.WARNING):
-        await PolyglyphDrawer([FONT], min_font_size=20).draw(
-            [ellipse((40, 30), (40, 30))], [TranslatorResult(TEXT)], [BLACK_TEXT]
-        )
+    drawer = PolyglyphDrawer([FONT], min_font_size_percent=100)
+    box = (40, 60, 120, 120)
 
-    assert len(caplog.messages) == 1
-    assert "area 81x61" in caplog.messages[0]
+    with caplog.at_level(logging.WARNING):
+        await pipeline_for([[box]], drawer)([page_of([box])])
+
+    [message] = [m for m in caplog.messages if "not drawn" in m]
+    width, height = map(int, re.search(r"area (\d+)x(\d+)", message).groups())
+    assert 50 < width <= 80 and 40 < height <= 60
 
 
 async def test_only_drawn_texts_of_the_same_page_take_area_from_each_other():
@@ -273,12 +284,10 @@ def test_a_polygon_inside_another_one_stays_whole(scale: int):
     ],
 )
 async def test_a_polygon_without_any_area_is_reported_as_too_small(
-    corners: list[list[int]], caplog: pytest.LogCaptureFixture
+    corners: list[list[int]],
 ):
-    with caplog.at_level(logging.WARNING):
-        [(_, mask)] = await PolyglyphDrawer([FONT]).draw(
-            [np.array(corners, np.int32)], [TranslatorResult(TEXT)], [BLACK_TEXT]
-        )
+    [result] = await PolyglyphDrawer([FONT]).draw(
+        [np.array(corners, np.int32)], [TranslatorResult(TEXT)], [BLACK_TEXT], [30]
+    )
 
-    assert not mask.any()
-    assert "region_too_small" in caplog.messages[0]
+    assert result == NotDrawn("region_too_small")

@@ -39,6 +39,18 @@ uv pip install --index-url https://download.pytorch.org/whl/cu128 --upgrade torc
 
 If you use another CUDA version, swap `cu128` for the matching index from the PyTorch install matrix.
 
+## Text size
+Both drawers use the largest font size that fits the bubble, up to a limit that follows the page. The limit is 30 pixels on a page that is 1600 pixels high, 60 pixels at 3200, and so on. A page counts as at most 1.6 times as high as it is wide, so long strips do not get huge text.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `font_scale` | `1` | Multiplies the limit. `1.2` makes the largest text 20% larger. More than 0 |
+| `min_font_size_percent` | `17` | The smallest font size, in percent of the largest one |
+| `line_spacing_percent` | `7` | Space between lines, in percent of the largest font size |
+| `margin_percent` | `10` | Space around the text, in percent of the largest font size |
+
+A text that does not fit is not drawn. The original stays on the page, and a warning gives the reason.
+
 ## Optional: Polyglyph
 `PolyglyphDrawer` needs the `polyglyph` extra. It is built from source, so install [Rust](https://rustup.rs) first.
 
@@ -48,7 +60,7 @@ uv sync --extra polyglyph
 
 The same command works in `cli` and `ui`. Without the extra, the drawer is not offered.
 
-It fits the text into the shape of the bubble, and `margin` is the distance to the bubble's edge. `HorizontalDrawer` uses the largest rectangle inside the bubble. A text that does not fit is left out. A letter that no font has is removed (a dash becomes a space). Both give a warning. In code, `draw_texts` returns the result and the removed letters of each text.
+It fits the text into the shape of the bubble. `HorizontalDrawer` uses the largest rectangle inside the bubble. A letter that no font has is removed (a dash becomes a space), with a warning. In code, `draw_texts` returns the result and the removed letters of each text.
 
 Lines of Japanese and Chinese end between words, found by [BudouX](https://github.com/google/budoux). They end between whole phrases if the text keeps 90% of its size, else between words if it keeps 80%, else anywhere the typesetting rules allow. BudouX guesses, so slang can still be cut. In code, the lines of a result have an invisible U+2060 between letters that stay together.
 

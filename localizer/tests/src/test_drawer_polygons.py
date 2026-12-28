@@ -9,6 +9,7 @@ from comic_localizer.core.plugin import (
     DetectionResult,
     Detector,
     Drawer,
+    Drawn,
     TranslatorResult,
 )
 from comic_localizer.drawing.horizontal import HorizontalDrawer
@@ -27,7 +28,7 @@ BLACK_BOX = (60, 210, 281, 371)
 DRAWERS = [HorizontalDrawer, PolyglyphDrawer]
 
 
-def construct_drawer(drawer: type[Drawer], **settings: int) -> Drawer:
+def construct_drawer(drawer: type[Drawer], **settings: float) -> Drawer:
     if drawer is HorizontalDrawer:
         return HorizontalDrawer(FONT, **settings)
     return PolyglyphDrawer([FONT], **settings)
@@ -49,9 +50,9 @@ class FixedBoxes(Detector):
 
 
 class RecordingDrawer(Drawer):
-    async def draw(self, polygons, translations, colors):
+    async def draw(self, polygons, translations, colors, max_font_sizes):
         self.polygons = polygons
-        return await super().draw(polygons, translations, colors)
+        return await super().draw(polygons, translations, colors, max_font_sizes)
 
 
 def page_with_bubbles() -> np.ndarray:
@@ -124,13 +125,14 @@ async def test_text_stays_inside_the_polygon(
     polygon = np.array(corners, np.int32) * scale
     color = ColorDetectionResult(np.zeros(3, np.uint8), 1)
 
-    [(picture, mask)] = await construct_drawer(
-        drawer, max_font_size=30 * scale, margin=0
-    ).draw([polygon], [TranslatorResult(TEXT)], [color])
+    [drawn] = await construct_drawer(drawer, margin_percent=0).draw(
+        [polygon], [TranslatorResult(TEXT)], [color], [30 * scale]
+    )
 
-    assert mask.any()
-    assert picture.shape == (*polygon_size(polygon), 3)
-    assert not mask[~filled(polygon)].any()
+    assert isinstance(drawn, Drawn)
+    assert drawn.mask.any()
+    assert drawn.picture.shape == (*polygon_size(polygon), 3)
+    assert not drawn.mask[~filled(polygon)].any()
 
 
 @pytest.mark.parametrize(
@@ -151,7 +153,7 @@ async def test_text_keeps_the_center_it_had_with_frames(
 ):
     page = page_with_bubbles()
 
-    translated = await translate(page, construct_drawer(drawer), box)
+    translated = await translate(page, construct_drawer(drawer, font_scale=4), box)
 
     assert text_center(page, translated) == pytest.approx(center_with_frames, abs=8)
 
@@ -196,8 +198,9 @@ async def test_a_result_of_the_wrong_size_is_refused(
     picture_size: tuple[int, int], mask_size: tuple[int, int]
 ):
     class WrongSize(Drawer):
-        async def draw(self, polygons, translations, colors):
-            return [(np.zeros((*picture_size, 3), np.uint8), np.zeros(mask_size))]
+        async def draw(self, polygons, translations, colors, max_font_sizes):
+            picture = np.zeros((*picture_size, 3), np.uint8)
+            return [Drawn(picture, np.zeros(mask_size))]
 
     page = np.full((300, 300, 3), WHITE, np.uint8)
 

@@ -3,7 +3,6 @@ import logging
 import os
 import unicodedata
 from dataclasses import dataclass, replace
-from functools import partial
 from itertools import accumulate
 from pathlib import Path
 from typing import override
@@ -16,10 +15,18 @@ from numpy.typing import NDArray
 from comic_localizer.core.plugin import (
     ColorDetectionResult,
     Drawer,
+    Drawn,
+    DrawResult,
+    NotDrawn,
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon, Vector3u8
 from comic_localizer.drawing.phrases import uncut_texts
+from comic_localizer.drawing.sizes import (
+    NO_VISIBLE_LETTERS,
+    SizeSettings,
+    TextSizes,
+)
 from comic_localizer.drawing.writing import (
     Direction,
     Flow,
@@ -54,6 +61,7 @@ class PlacedText:
     polygon: Polygon
     top: int
     color: ColorDetectionResult
+    sizes: TextSizes
     flow: Flow
     hyphenate: str | None
 
@@ -64,10 +72,10 @@ class PolyglyphDrawer(Drawer):
     def __init__(
         self,
         font_files: list[str] | None = None,
-        max_font_size: float = 30,
-        min_font_size: float = 5,
-        line_spacing: float = 2,
-        margin: float = 3,
+        font_scale: float = 1,
+        min_font_size_percent: float = 17,
+        line_spacing_percent: float = 7,
+        margin_percent: float = 10,
         outline_percent: float = 5,
         orientation: str = Orientation.AUTOMATIC,
         direction: str = Direction.AUTOMATIC,
@@ -80,22 +88,19 @@ class PolyglyphDrawer(Drawer):
         self.hyphenate = hyphenate
         self.font = _load_fonts(font_files)
         self.pool = pg.ThreadPool(min(MAX_THREADS, os.cpu_count() or 1))
-        self.fit_options = partial(
-            pg.FitOptions,
-            min_size=min_font_size,
-            max_size=max_font_size,
-            line_gap=line_spacing,
-            inset=margin,
+        self.size_settings = SizeSettings(
+            font_scale, min_font_size_percent, line_spacing_percent, margin_percent
         )
         self.outline_percent = outline_percent
         # A wrong value is refused here, not at the first page
-        self.fit_options(outline=outline_percent)
+        pg.FitOptions(min_size=1, max_size=1, outline=outline_percent)
 
     def draw_texts(
         self,
         polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
+        max_font_sizes: list[float],
     ) -> list[DrawnText]:
         """Stacks all texts on one canvas, because one call for all texts is fastest."""
         if not polygons:
@@ -107,9 +112,9 @@ class PolyglyphDrawer(Drawer):
         mask = np.zeros((tops[-1], width), np.uint8)
         canvas = pg.Canvas(text, mask, pool=self.pool)
         placed = [
-            self._place(translation, polygon, top, color)
-            for translation, polygon, top, color in zip(
-                translations, polygons, tops[:-1], colors, strict=True
+            self._place(*given)
+            for given in zip(
+                translations, polygons, tops[:-1], colors, max_font_sizes, strict=True
             )
         ]
 
@@ -140,6 +145,7 @@ class PolyglyphDrawer(Drawer):
         polygon: Polygon,
         top: int,
         color: ColorDetectionResult,
+        max_font_size: float,
     ) -> PlacedText:
         language = translation.language
         return PlacedText(
@@ -148,6 +154,7 @@ class PolyglyphDrawer(Drawer):
             polygon,
             top,
             color,
+            self.size_settings.sizes_for(max_font_size),
             flow=choose_flow(
                 self.orientation, self.direction, language, polygon_size(polygon)
             ),
@@ -160,7 +167,11 @@ class PolyglyphDrawer(Drawer):
             pg.Region.from_polygon(_corners(item.polygon) + np.array([0, item.top])),
             item.text,
             self.font,
-            self.fit_options(
+            pg.FitOptions(
+                min_size=item.sizes.smallest,
+                max_size=item.sizes.largest,
+                line_gap=item.sizes.line_spacing,
+                inset=item.sizes.margin,
                 outline=self.outline_percent if color.outline_size > 0 else 0,
                 hyphenate=item.hyphenate,
                 direction=item.flow,
@@ -175,24 +186,27 @@ class PolyglyphDrawer(Drawer):
         polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
-    ) -> list[tuple[Image, Image]]:
-        drawn = await asyncio.to_thread(self.draw_texts, polygons, translations, colors)
-        for number, (text, polygon, translation) in enumerate(
-            zip(drawn, polygons, translations, strict=True), start=1
+        max_font_sizes: list[float],
+    ) -> list[DrawResult]:
+        drawn = await asyncio.to_thread(
+            self.draw_texts, polygons, translations, colors, max_font_sizes
+        )
+        results = [draw_result(text) for text in drawn]
+        for number, (text, result, polygon, translation) in enumerate(
+            zip(drawn, results, polygons, translations, strict=True), start=1
         ):
-            problem = describe_problem(text)
-            if problem is not None:
+            if text.removed_letters and isinstance(result, Drawn):
                 height, width = polygon_size(polygon)
                 logger.warning(
-                    'PolyglyphDrawer: text %d of %d %s, area %dx%d: "%s"',
+                    'PolyglyphDrawer: text %d of %d drawn without %s, area %dx%d: "%s"',
                     number,
                     len(drawn),
-                    problem,
+                    name_letters(text.removed_letters),
                     width,
                     height,
                     translation.text,
                 )
-        return [(text.picture, text.mask) for text in drawn]
+        return results
 
 
 def _load_fonts(font_files: list[str] | None) -> pg.FontPack:
@@ -299,17 +313,24 @@ def _channels(color: Vector3u8) -> tuple[int, int, int]:
     return first, second, third
 
 
-def describe_problem(text: DrawnText) -> str | None:
-    without = f"without {_name(text.removed_letters)}" if text.removed_letters else ""
-    if isinstance(text.result, pg.Layout):
-        return f"drawn {without}" if without else None
-    reason = text.result.reason
-    if text.result.missing_glyphs:
-        reason = f"{reason}: {_name(text.result.missing_glyphs)}"
-    return f"not drawn {without} ({reason})" if without else f"not drawn ({reason})"
+def draw_result(text: DrawnText) -> DrawResult:
+    if isinstance(text.result, pg.DrawError):
+        return NotDrawn(_describe_error(text.result, text.removed_letters))
+    if not text.mask.any():
+        return NotDrawn(NO_VISIBLE_LETTERS)
+    return Drawn(text.picture, text.mask)
 
 
-def _name(letters: tuple[str, ...]) -> str:
+def _describe_error(error: pg.DrawError, removed_letters: tuple[str, ...]) -> str:
+    reason = error.reason
+    if error.missing_glyphs:
+        reason = f"{reason}: {name_letters(error.missing_glyphs)}"
+    if removed_letters:
+        reason = f"{reason}, even without {name_letters(removed_letters)}"
+    return reason
+
+
+def name_letters(letters: tuple[str, ...]) -> str:
     """Adds the codes, for consoles that cannot print the letters"""
     return ", ".join(
         f"{letter} {' '.join(f'U+{ord(character):04X}' for character in letter)}"

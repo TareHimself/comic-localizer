@@ -12,6 +12,7 @@ from pages import FONT, save_config
 from comic_localizer_config import (
     Choice,
     ConfigError,
+    Decimal,
     Device,
     Integer,
     Language,
@@ -41,7 +42,7 @@ def test_the_ui_offers_every_plugin_and_option(open_ui):
     gradio.reset_mock()
     options = {o.name: o for o in REGISTRY.entry("PolyglyphDrawer").options}
     show(options["font_files"], "a.ttf")
-    show(options["margin"], 3)
+    show(options["margin_percent"], 10)
     show(options["hyphenate"], True)
     show(options["direction"], "automatic")
     assert gradio.Textbox.call_args.kwargs["value"] == "a.ttf"
@@ -59,7 +60,7 @@ def test_a_saved_config_loads_in_the_ui_and_in_the_cli(open_ui):
     config["drawer"] = {
         "class": "HorizontalDrawer",
         "args": REGISTRY.entry("HorizontalDrawer").values(
-            {"font_file": FONT, "margin": 9}
+            {"font_file": FONT, "margin_percent": 9}
         ),
     }
     saved = app["_to_yaml"](config, "Translate")
@@ -67,7 +68,7 @@ def test_a_saved_config_loads_in_the_ui_and_in_the_cli(open_ui):
     [loaded, *updates] = app["_from_yaml"](saved, app["_default_config"]())
     assert loaded["drawer"] == config["drawer"]
     assert len(updates) == len(UI_STAGES)
-    assert load_pipeline(saved, REGISTRY).drawer.margin == 9
+    assert load_pipeline(saved, REGISTRY).drawer.size_settings.margin_percent == 9
 
     cleaned = app["_to_yaml"](config, "Clean")
     stages = yaml.safe_load(Path(cleaned).read_text(encoding="utf-8"))["pipeline"]
@@ -87,7 +88,9 @@ def test_the_form_shows_quoted_numbers_and_toggles_as_they_are_meant(open_ui, tm
         app["_from_yaml"](path, {})
 
 
-@pytest.mark.parametrize("kind", [Text, Integer, Toggle, Choice, Language, Device])
+@pytest.mark.parametrize(
+    "kind", [Text, Integer, Decimal, Toggle, Choice, Language, Device]
+)
 def test_the_form_shows_every_kind_of_option_that_is_still_blank(kind):
     class Plugin(OCR): ...
 
@@ -149,3 +152,21 @@ def test_the_ui_shows_what_is_wrong(open_ui, tmp_path, stage):
         path = save_config(tmp_path, **{stage: spec})
         with pytest.raises(ShownError, match=message):
             app["_from_yaml"](path, {})
+
+
+def test_the_ui_takes_a_font_scale_with_decimals(open_ui):
+    gradio, app = open_ui()
+    entry = REGISTRY.entry("HorizontalDrawer")
+    [scale] = [option for option in entry.options if option.name == "font_scale"]
+
+    app["_option_component"](scale, 1)
+    assert "precision" not in gradio.Number.call_args.kwargs
+
+    config = app["_default_config"]()
+    config["detector"] = config["segmenter"] = {"class": "Default", "args": {}}
+    args = entry.form_values({"font_file": FONT, "font_scale": 1.2})
+    config["drawer"] = {"class": "HorizontalDrawer", "args": args}
+    saved = app["_to_yaml"](config, "Translate")
+    [loaded, *_] = app["_from_yaml"](saved, app["_default_config"]())
+    assert loaded["drawer"]["args"]["font_scale"] == 1.2
+    assert load_pipeline(saved, REGISTRY).drawer.size_settings.font_scale == 1.2

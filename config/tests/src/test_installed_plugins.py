@@ -37,7 +37,10 @@ async def test_an_installed_plugin_works_in_a_file_and_in_the_ui(
     path = save_config(
         tmp_path,
         ocr={"class": "ShoutingOCR", "args": args},
-        drawer={"class": "HorizontalDrawer", "args": {"font_file": FONT}},
+        drawer={
+            "class": "HorizontalDrawer",
+            "args": {"font_file": FONT, "font_scale": 6},
+        },
     )
 
     pipeline = load_pipeline(path, default_registry())

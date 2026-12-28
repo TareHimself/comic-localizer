@@ -159,7 +159,7 @@ def test_the_cli_shows_the_message_and_nothing_else(tmp_path):
 
 
 async def test_both_drawers_draw_the_translation_on_the_page(tmp_path):
-    sizes = {"max_font_size": 24, "min_font_size": 8, "line_spacing": 4, "margin": 6}
+    sizes = {"font_scale": 4, "line_spacing_percent": 15, "margin_percent": 20}
     old = await translated(tmp_path, "HorizontalDrawer", font_file=FONT, **sizes)
     new = await translated(tmp_path, "PolyglyphDrawer", font_files=FONT, **sizes)
 
@@ -182,7 +182,11 @@ async def test_fallback_fonts_and_columns_from_a_file(tmp_path):
 
     async def page_with(**settings: object) -> np.ndarray:
         values = REGISTRY.entry("PolyglyphDrawer").values(
-            {"font_files": f"{tmp_path / 'main.ttf'} ; {FONT}", **settings}
+            {
+                "font_files": f"{tmp_path / 'main.ttf'} ; {FONT}",
+                "font_scale": 8,
+                **settings,
+            }
         )
         path = save_config(
             tmp_path,
@@ -207,3 +211,21 @@ def test_the_lock_files_have_the_package():
         lock = tomllib.loads((ROOT / folder / "uv.lock").read_text(encoding="utf-8"))
         names = {package["name"] for package in lock["package"]}
         assert {"comic-localizer", "comic-localizer-config"} <= names
+
+
+@pytest.mark.parametrize(
+    "old", ["max_font_size", "min_font_size", "line_spacing", "margin"]
+)
+@pytest.mark.parametrize(
+    ("name", "font"),
+    [("HorizontalDrawer", "font_file"), ("PolyglyphDrawer", "font_files")],
+)
+def test_an_old_size_setting_is_refused_with_the_new_names(
+    tmp_path, name: str, font: str, old: str
+):
+    path = save_config(tmp_path, drawer={"class": name, "args": {font: FONT, old: 5}})
+    with pytest.raises(ConfigError) as error:
+        load_pipeline(path, REGISTRY)
+    assert str(error.value).startswith(f"{name} has no option {old}. It has: {font}, ")
+    new = "font_scale, min_font_size_percent, line_spacing_percent, margin_percent"
+    assert new in str(error.value)

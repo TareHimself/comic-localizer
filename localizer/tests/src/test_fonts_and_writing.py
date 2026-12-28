@@ -6,6 +6,7 @@ import polyglyph as pg
 import pytest
 from comic_localizer.core.plugin import (
     ColorDetectionResult,
+    Drawn,
     TranslatorResult,
 )
 from comic_localizer.drawing.phrases import NO_LINE_END
@@ -62,7 +63,10 @@ def draw_one(
     height, width = size
     corners = [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]]
     [drawn] = drawer.draw_texts(
-        [np.array(corners, np.int32)], [TranslatorResult(text, language)], [BLACK_TEXT]
+        [np.array(corners, np.int32)],
+        [TranslatorResult(text, language)],
+        [BLACK_TEXT],
+        [30],
     )
     return drawn
 
@@ -110,8 +114,8 @@ async def test_a_letter_that_no_font_has_is_removed_with_a_warning(
     corners = np.array([[0, 0], [219, 0], [219, 129], [0, 129]], np.int32)
 
     with caplog.at_level(logging.WARNING):
-        [(_, mask)] = await drawer.draw(
-            [corners], [TranslatorResult("The \u0915quiz")], [BLACK_TEXT]
+        [result] = await drawer.draw(
+            [corners], [TranslatorResult("The \u0915quiz")], [BLACK_TEXT], [30]
         )
 
     warnings = [r.getMessage() for r in caplog.records if "comic_localizer" in r.name]
@@ -119,7 +123,8 @@ async def test_a_letter_that_no_font_has_is_removed_with_a_warning(
         "PolyglyphDrawer: text 1 of 1 drawn without \u0915 U+0915, "
         'area 220x130: "The \u0915quiz"'
     ]
-    assert (mask == draw_one(drawer, "The quiz", "en").mask).all()
+    assert isinstance(result, Drawn)
+    assert (result.mask == draw_one(drawer, "The quiz", "en").mask).all()
 
 
 @pytest.mark.parametrize(
@@ -325,7 +330,9 @@ def test_english_and_korean_look_as_before(
     font_size: float,
     lines: list[str],
 ):
-    drawn = draw_one(PolyglyphDrawer([world_font]), text, language, size)
+    old_line_spacing = 100 * 2 / 30
+    drawer = PolyglyphDrawer([world_font], line_spacing_percent=old_line_spacing)
+    drawn = draw_one(drawer, text, language, size)
 
     assert layout_of(drawn).size == pytest.approx(font_size, abs=0.01)
     assert line_texts(drawn) == lines

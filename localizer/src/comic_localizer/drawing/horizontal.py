@@ -6,16 +6,24 @@ import asyncio
 from comic_localizer.core.plugin import (
     ColorDetectionResult,
     Drawer,
+    DrawResult,
+    Drawn,
+    NotDrawn,
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon
+from comic_localizer.drawing.sizes import NO_VISIBLE_LETTERS, SizeSettings
 from comic_localizer.utils import (
+    FontFitResult,
     find_best_font_size,
     largest_rectangle_inside,
     load_font,
     pil_to_cv2,
     polygon_size,
 )
+
+SEARCH_START_SHARE = 2 / 3
+DOES_NOT_FIT = "does not fit at the smallest font size"
 
 
 class HorizontalDrawer(Drawer):
@@ -24,21 +32,44 @@ class HorizontalDrawer(Drawer):
     def __init__(
         self,
         font_file: Optional[str] = None,  # required; see fonts/FONTS.md
-        max_font_size=20,
-        min_font_size=5,
-        line_spacing=2,
+        font_scale: float = 1,
+        min_font_size_percent: float = 17,
+        line_spacing_percent: float = 7,
         hyphenator: Optional[pyphen.Pyphen] = pyphen.Pyphen(lang="en"),
-        margin=3,
+        margin_percent: float = 10,
     ) -> None:
         super().__init__()
         if not font_file:
             raise ValueError("HorizontalDrawer needs a font_file (see fonts/FONTS.md)")
         self.font_file = font_file
-        self.max_font_size = round(max_font_size)
-        self.min_font_size = round(min_font_size)
-        self.line_spacing = round(line_spacing)
+        self.size_settings = SizeSettings(
+            font_scale, min_font_size_percent, line_spacing_percent, margin_percent
+        )
         self.hyphenator = hyphenator
-        self.margin = margin
+
+    def fit_text(
+        self,
+        polygon: Polygon,
+        translation: TranslatorResult,
+        color: ColorDetectionResult,
+        max_font_size: float,
+    ) -> FontFitResult | None:
+        x1, y1, x2, y2 = map(int, largest_rectangle_inside(polygon))
+        sizes = self.size_settings.sizes_for(max_font_size)
+        largest = max(1, round(sizes.largest))
+        smallest = max(1, round(sizes.smallest))
+        margin = round(sizes.margin)
+        return find_best_font_size(
+            translation.text,
+            self.font_file,
+            (x2 - x1 - margin * 2, y2 - y1 - margin * 2),
+            max(smallest, round(largest * SEARCH_START_SHARE)),
+            max_font_size=largest,
+            min_font_size=smallest,
+            line_spacing=round(sizes.line_spacing),
+            hyphenator=self.hyphenator,
+            outline_size=color.outline_size,
+        )
 
     # TODO make this whole function better
     def draw_text(
@@ -46,31 +77,19 @@ class HorizontalDrawer(Drawer):
         polygon: Polygon,
         translation: TranslatorResult,
         color: ColorDetectionResult,
-    ):
+        max_font_size: float,
+    ) -> DrawResult:
         size = polygon_size(polygon)
         picture = np.zeros((*size, 3), np.uint8)
         mask = np.zeros(size, np.uint8)
 
-        if len(translation.text.strip()) <= 0:
-            return picture, mask
-
         x1, y1, x2, y2 = largest_rectangle_inside(polygon)
         area_w, area_h = int(x2 - x1), int(y2 - y1)
 
-        fit_result = find_best_font_size(
-            translation.text,
-            self.font_file,
-            (area_w - (self.margin * 2), area_h - (self.margin * 2)),
-            20,
-            max_font_size=self.max_font_size,
-            min_font_size=self.min_font_size,
-            line_spacing=self.line_spacing,
-            hyphenator=self.hyphenator,
-            outline_size=color.outline_size,
-        )
+        fit_result = self.fit_text(polygon, translation, color, max_font_size)
 
         if fit_result is None:
-            return picture, mask
+            return NotDrawn(DOES_NOT_FIT)
 
         # the color at the edge of a letter, so that soft edges do not mix with another one
         edge_color = color.outline_color if color.outline_size > 0 else color.text_color
@@ -128,17 +147,22 @@ class HorizontalDrawer(Drawer):
 
         picture[y1:y2, x1:x2] = pil_to_cv2(as_pil)
         mask[y1:y2, x1:x2] = pil_to_cv2(mask_as_pil)
-        return picture, mask
+        if not mask.any():
+            return NotDrawn(NO_VISIBLE_LETTERS)
+        return Drawn(picture, mask)
 
     async def draw(
         self,
         polygons: list[Polygon],
         translations: list[TranslatorResult],
         colors: list[ColorDetectionResult],
-    ) -> list[tuple[np.ndarray, np.ndarray]]:
+        max_font_sizes: list[float],
+    ) -> list[DrawResult]:
         return await asyncio.gather(
             *[
-                asyncio.to_thread(self.draw_text, polygon, translation, color)
-                for polygon, translation, color in zip(polygons, translations, colors)
+                asyncio.to_thread(self.draw_text, *given)
+                for given in zip(
+                    polygons, translations, colors, max_font_sizes, strict=True
+                )
             ]
         )

@@ -159,9 +159,9 @@ def test_other_languages_are_drawn_as_without_whole_words(
     mask = np.zeros((height, width), np.uint8)
     corners = [(0.5, 0.5), (109.5, 0.5), (109.5, 99.5), (0.5, 99.5)]
     options = pg.FitOptions(
-        min_size=5,
+        min_size=30 * 17 / 100,
         max_size=30,
-        line_gap=2,
+        line_gap=30 * 7 / 100,
         inset=3,
         outline=5,
         hyphenate="de" if language == "de" else "en",
@@ -204,19 +204,19 @@ async def test_warnings_show_the_text_without_marks(
 
     with caplog.at_level(logging.WARNING):
         await drawer.draw(
-            [small, tiny], [TranslatorResult(IDIOT, "ja")] * 2, [BLACK_TEXT] * 2
+            [small, tiny],
+            [TranslatorResult(IDIOT, "ja")] * 2,
+            [BLACK_TEXT] * 2,
+            [30] * 2,
         )
 
-    without, not_drawn = [
-        r.getMessage() for r in caplog.records if "comic_localizer" in r.name
-    ]
+    [without] = [r.getMessage() for r in caplog.records if "comic_localizer" in r.name]
     assert without == (
         f'PolyglyphDrawer: text 1 of 2 drawn without ホ U+30DB, area 150x60: "{IDIOT}"'
     )
-    assert "text 2 of 2 not drawn" in not_drawn
-    assert not_drawn.endswith(f'"{IDIOT}"')
-    assert NO_LINE_END not in not_drawn
-    [drawn] = drawer.draw_texts([small], [TranslatorResult(IDIOT, "ja")], [BLACK_TEXT])
+    [drawn] = drawer.draw_texts(
+        [small], [TranslatorResult(IDIOT, "ja")], [BLACK_TEXT], [30]
+    )
     assert drawn.removed_letters == ("ホ",)
 
 
