@@ -59,7 +59,7 @@ OFFERED: dict[str, dict[str, tuple[str, dict[str, Any]]]] = {
             {
                 "model_path": "",
                 "repo": "TareHimself/comic-detector",
-                "revision": "v1",
+                "revision": "v1.1",
                 "device": "cpu",
                 "confidence": 70,
                 "skip_free_text": True,
@@ -240,7 +240,7 @@ def test_the_detector_says_when_its_model_settings_count(monkeypatch):
         args = {"model_path": blank, "revision": blank}
         REGISTRY.build({"class": "ExportedDetector", "args": args})
     REGISTRY.build({"class": "ExportedDetector"})
-    assert built == [*[("", ours, "")] * 2, ("", ours, "v1")]
+    assert built == [*[("", ours, "")] * 2, ("", ours, "v1.1")]
 
 
 @pytest.mark.parametrize(

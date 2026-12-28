@@ -19,11 +19,11 @@ uv sync --reinstall-package opencv-python-headless
 The same command works in `cli` and `ui`.
 
 ## Detection model
-A detection model is included. `ExportedDetector` downloads version `v1` of [comic-detector](https://huggingface.co/TareHimself/comic-detector) (40 MB) the first time, then uses the downloaded file, also offline.
+A detection model is included. `ExportedDetector` downloads version `v1.1` of [comic-detector](https://huggingface.co/TareHimself/comic-detector) (40 MB) the first time, then uses the downloaded file, also offline.
 
 | To use | Set |
 |---|---|
-| another version | `revision`, such as `v1`. Blank means the newest, so results can change by themselves |
+| another version | `revision`, such as `v1.1`. Blank means the newest, so results can change by themselves |
 | another published model | `repo`, a Hugging Face repo with a `model.pt2` |
 | your own file | `model_path`. Then `repo` and `revision` do nothing |
 

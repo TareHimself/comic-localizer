@@ -84,7 +84,7 @@ def model_with(folder: Path, bubble: str) -> bytes:
 
 def test_the_published_model_of_the_default_version_is_used(hub, tmp_path):
     hub.files = {
-        (OURS, "v1"): model_with(tmp_path, "bubble"),
+        (OURS, "v1.1"): model_with(tmp_path, "bubble"),
         (OURS, "main"): b"a newer one",
     }
     assert ExportedDetector(device=CPU).model.classes == ("bubble", "text")
@@ -93,7 +93,7 @@ def test_the_published_model_of_the_default_version_is_used(hub, tmp_path):
 def test_repo_and_revision_choose_another_model(hub, tmp_path):
     hub.files = {
         (OURS, "v2"): model_with(tmp_path, "bubble"),
-        ("me/mine", "v1"): model_with(tmp_path, "text_bubble"),
+        ("me/mine", "v1.1"): model_with(tmp_path, "text_bubble"),
     }
     newer = ExportedDetector(device=CPU, revision="v2")
     mine = ExportedDetector(device=CPU, repo="me/mine")
@@ -104,7 +104,7 @@ def test_repo_and_revision_choose_another_model(hub, tmp_path):
 @pytest.mark.parametrize("blank", ["", " "])
 def test_a_blank_revision_is_the_newest(hub, tmp_path, blank):
     hub.files = {
-        (OURS, "v1"): model_with(tmp_path, "bubble"),
+        (OURS, "v1.1"): model_with(tmp_path, "bubble"),
         (OURS, "main"): model_with(tmp_path, "text_bubble"),
     }
     detector = ExportedDetector(blank, CPU, revision=blank)
@@ -120,7 +120,7 @@ def test_an_own_file_is_used_without_a_download(hub, tmp_path):
 
 
 def test_a_downloaded_model_works_offline(hub, tmp_path, monkeypatch):
-    hub.files = {(OURS, "v1"): model_with(tmp_path, "bubble")}
+    hub.files = {(OURS, "v1.1"): model_with(tmp_path, "bubble")}
     ExportedDetector(device=CPU)
     hub.requests.clear()
     monkeypatch.setattr(constants, "HF_HUB_OFFLINE", True)
@@ -132,14 +132,14 @@ def test_a_downloaded_model_works_offline(hub, tmp_path, monkeypatch):
     ("repo", "revision", "reason"),
     [
         (OURS, "v9", "version v9: the repo has no such version"),
-        ("not/there", "v1", "version v1: there is no such repo"),
+        ("not/there", "v1.1", "version v1.1: there is no such repo"),
         (OURS, "empty", "version empty: that version has no model.pt2"),
         ("a b", "", "the newest version: Repo id must use"),
-        ("", "v1", "version v1: Repo id must use"),
+        ("", "v1.1", "version v1.1: Repo id must use"),
     ],
 )
 def test_a_failed_download_says_why(hub, repo, revision, reason):
-    hub.files = {(OURS, "v1"): b"a model", (OURS, "empty"): b""}
+    hub.files = {(OURS, "v1.1"): b"a model", (OURS, "empty"): b""}
     with pytest.raises(ModelFileError) as error:
         ExportedDetector(device=CPU, repo=repo, revision=revision)
     message = str(error.value)
@@ -152,7 +152,7 @@ def test_offline_without_the_model_says_so(hub, monkeypatch):
     with pytest.raises(ModelFileError) as error:
         ExportedDetector(device=CPU)
     message = str(error.value)
-    assert f'"{OURS}", version v1: HF_HUB_OFFLINE is set' in message
+    assert f'"{OURS}", version v1.1: HF_HUB_OFFLINE is set' in message
     assert "set model_path" in message
 
 
@@ -171,7 +171,7 @@ def test_a_missing_connection_is_shown(hub, monkeypatch):
 
 
 def test_a_downloaded_file_is_checked_like_an_own_one(hub, tmp_path):
-    hub.files = {(OURS, "v1"): b"not a model"}
+    hub.files = {(OURS, "v1.1"): b"not a model"}
     own = tmp_path / "own.pt2"
     own.write_bytes(b"not a model")
     messages = []

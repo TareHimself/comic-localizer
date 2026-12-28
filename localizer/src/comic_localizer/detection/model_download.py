@@ -16,7 +16,7 @@ from huggingface_hub.errors import (
 )
 
 PUBLISHED_REPO = "TareHimself/comic-detector"
-PUBLISHED_REVISION = "v1"
+PUBLISHED_REVISION = "v1.1"
 MODEL_FILE = "model.pt2"
 
 
