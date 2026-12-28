@@ -1,12 +1,9 @@
 import numpy as np
-from comic_localizer.core.plugin import PytorchDevicePluginArgument
 import torch
 from transformers import pipeline
 from comic_localizer.core.plugin import (
     OCR,
     OcrResult,
-    StringPluginArgument,
-    PluginArgument,
 )
 from comic_localizer.utils import cv2_to_pil, get_default_torch_device
 import asyncio
@@ -41,19 +38,3 @@ class HuggingFaceOCR(OCR):
 
     async def extract(self, batch: list[np.ndarray]):
         return await asyncio.to_thread(self.extract_with_model, batch)
-
-    @staticmethod
-    def get_name() -> str:
-        return "Hugging Face"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="model_url",
-                name="Model",
-                description="The Hugging Face ocr model to use",
-                default="TareHimself/manga-ocr-base",
-            ),
-            PytorchDevicePluginArgument("device", "Device"),
-        ]

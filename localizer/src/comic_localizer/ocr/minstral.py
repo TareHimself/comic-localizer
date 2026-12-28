@@ -7,8 +7,6 @@ import numpy as np
 from comic_localizer.core.plugin import (
     OCR,
     OcrResult,
-    PluginArgument,
-    StringPluginArgument,
 )
 from comic_localizer.utils import (
     cv2_to_pil,
@@ -105,21 +103,3 @@ class MinstralOCR(OCR):
                 ocr_results[offset + key].language = lang_code
 
         return ocr_results
-
-    @staticmethod
-    def get_name() -> str:
-        return "Minstral OCR"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="api_key", name="API Key", description="Your api key"
-            ),
-            StringPluginArgument(
-                id="model",
-                name="Model",
-                description="The Minstral model to use",
-                default="mistral-ocr-latest",
-            ),
-        ]

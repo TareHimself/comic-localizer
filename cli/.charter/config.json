@@ -22,7 +22,7 @@
     }
   ],
   "importsCheckedBy": {
-    "missing": "one folder, and it may import all of localizer"
+    "missing": "one folder, and it may import all of config and localizer"
   },
   "testPaths": []
 }

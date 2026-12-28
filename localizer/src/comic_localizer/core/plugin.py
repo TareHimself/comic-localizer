@@ -1,15 +1,13 @@
 import numpy as np
-import torch
 from comic_localizer.core.typing import Polygon, Vector4i, Vector3u8
 from comic_localizer.utils import (
-    get_available_pytorch_devices,
     get_default_language,
     standardize_language_code,
     inverse_luminance_color,
     perf_async,
     polygon_size,
 )
-from typing import Any, Type, Optional
+from typing import Optional
 from .constants import DetectionType, SegmentationType
 
 # from translator.utils import run_in_thread_decorator
@@ -29,167 +27,6 @@ class Rect:
         self.height = height
 
 
-class PluginArgumentType:
-    STRING = 0
-    SELECT = 1
-    INT = 2
-    BOOLEAN = 3
-
-
-class PluginArgument:
-    def __init__(
-        self, id: str, name: str, description: str, default, convert_fn=None
-    ) -> None:
-        self.id = id
-        self.name = name
-        self.type = PluginArgumentType.STRING
-        self.description = description
-        self.default = default
-        self.convert_fn = convert_fn
-
-    def get(self) -> dict:
-        return {
-            "id": self.id,
-            "name": self.name,
-            "description": self.description,
-            "default": self.default,
-            "type": self.type,
-        }
-
-
-class StringPluginArgument(PluginArgument):
-    def __init__(
-        self, id: str, name: str, description: str, default: str = "", convert_fn=None
-    ) -> None:
-        super().__init__(id, name, description, default, convert_fn)
-        self.type = PluginArgumentType.STRING
-
-
-class IntPluginArgument(PluginArgument):
-    def __init__(
-        self, id: str, name: str, description: str, default: int = 0, convert_fn=None
-    ) -> None:
-        # clients may hand args in as strings (form posts, yaml); coerce
-        super().__init__(id, name, description, default, convert_fn or int)
-        self.type = PluginArgumentType.INT
-
-
-def _to_bool(value) -> bool:
-    if isinstance(value, str):
-        return value.strip().lower() in ("1", "true", "yes", "on")
-    return bool(value)
-
-
-class BooleanPluginArgument(PluginArgument):
-    def __init__(
-        self,
-        id: str,
-        name: str,
-        description: str,
-        default: bool = False,
-        convert_fn=None,
-    ) -> None:
-        super().__init__(id, name, description, default, convert_fn or _to_bool)
-        self.type = PluginArgumentType.BOOLEAN
-
-
-class PluginSelectArgumentOption:
-    def __init__(self, name: str, value: str) -> None:
-        self.name = name
-        self.value = value
-
-    def get(self) -> dict[str, str]:
-        return {
-            "name": self.name,
-            "value": self.value,
-        }
-
-
-class SelectPluginArgument(PluginArgument):
-    def __init__(
-        self,
-        id: str,
-        name: str,
-        description: str,
-        options: list[PluginSelectArgumentOption],
-        default: str = "",
-        convert_fn=None,
-    ) -> None:
-        super().__init__(id, name, description, default, convert_fn)
-        self.type = PluginArgumentType.SELECT
-        self.options = options
-
-    def get(self) -> dict[str, str]:
-        data = super().get()
-        data["options"] = [x.get() for x in self.options]
-        return data
-
-
-class LanguageStringArgument(StringPluginArgument):
-    def __init__(
-        self,
-        id: str,
-        name: str,
-        description: str,
-        default: str = get_default_language(),
-    ) -> None:
-        super().__init__(id, name, description, default, self.convert_lang)
-
-    def convert_lang(self, language_text: str) -> str:
-        return standardize_language_code(language_text)
-
-
-class PytorchDevicePluginArgument(SelectPluginArgument):
-    available_devices = get_available_pytorch_devices()
-    available_devices_flat = [a[0] for a in available_devices]
-    available_devices_options = [
-        PluginSelectArgumentOption(a[1], a[0]) for a in available_devices
-    ]
-
-    def __init__(
-        self,
-        id: str,
-        name: str,
-        description: str = "The pytorch device to use",
-        default: str = (
-            available_devices[1] if len(available_devices) > 1 else available_devices[0]
-        )[0],
-    ) -> None:
-        super().__init__(
-            id,
-            name,
-            description,
-            PytorchDevicePluginArgument.available_devices_options,
-            default,
-            self.convert_to_torch_device,
-        )
-
-    def convert_to_torch_device(self, device: str):
-        if device == "cuda" or device == "cuda:0":
-            return torch.device("cuda")
-
-        if device not in PytorchDevicePluginArgument.available_devices_flat:
-            device = PytorchDevicePluginArgument.available_devices_flat[0]
-        return torch.device(device)
-
-
-class BasePlugin:
-    def __init__(self) -> None:
-        pass
-
-    @staticmethod
-    def get_name() -> str:
-        return "unknown"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return []
-
-    @staticmethod
-    def is_valid() -> bool:
-        return True
-
-
 class OcrResult:
     def __init__(self, text: str = "", language: str = get_default_language()) -> None:
         self._language = language
@@ -205,7 +42,7 @@ class OcrResult:
         self._language = standardize_language_code(value)
 
 
-class OCR(BasePlugin):
+class OCR:
     """Always outputs \"\""""
 
     def __init__(self) -> None:
@@ -224,10 +61,6 @@ class OCR(BasePlugin):
         """
         return [OcrResult("") for _ in batch]
 
-    @staticmethod
-    def get_name() -> str:
-        return "Base Ocr"
-
 
 class TranslatorResult:
     def __init__(self, text: str = "", language: str = get_default_language()) -> None:
@@ -244,7 +77,7 @@ class TranslatorResult:
         self._language = standardize_language_code(value)
 
 
-class Translator(BasePlugin):
+class Translator:
     """Base Class for all Translator classes"""
 
     def __init__(self) -> None:
@@ -256,10 +89,6 @@ class Translator(BasePlugin):
 
     async def translate(self, batch: list[OcrResult]) -> list[TranslatorResult]:
         return [TranslatorResult(x.text) for x in batch]
-
-    @staticmethod
-    def get_name() -> str:
-        return "Base Translator"
 
 
 class ColorDetectionResult:
@@ -278,7 +107,7 @@ class ColorDetectionResult:
         )
 
 
-class ColorDetector(BasePlugin):
+class ColorDetector:
     def __init__(self) -> None:
         super().__init__()
 
@@ -300,7 +129,7 @@ class ColorDetector(BasePlugin):
         return await self.detect_color(text, cleaned, original)
 
 
-class Drawer(BasePlugin):
+class Drawer:
     def __init__(self) -> None:
         super().__init__()
 
@@ -333,7 +162,7 @@ class DetectionResult:
         self.confidence = confidence
 
 
-class Detector(BasePlugin):
+class Detector:
     def __init__(self) -> None:
         super().__init__()
 
@@ -356,7 +185,7 @@ class SegmentationResult:
         self.confidence = confidence
 
 
-class Segmenter(BasePlugin):
+class Segmenter:
     def __init__(self) -> None:
         super().__init__()
 
@@ -406,7 +235,7 @@ class Segmenter(BasePlugin):
                 )
 
 
-class Cleaner(BasePlugin):
+class Cleaner:
     def __init__(self) -> None:
         super().__init__()
 
@@ -428,15 +257,3 @@ class Cleaner(BasePlugin):
         detections: list[list[DetectionResult]],
     ) -> list[np.ndarray]:
         return await self.clean(frames, masks, segments, detections)
-
-
-def construct_plugin(cls: Type[BasePlugin], arguments: dict[str, Any]):
-    final_args = {}
-    for arg in cls.get_arguments():
-        if arg.id in arguments:
-            if arg.convert_fn is not None:
-                final_args[arg.id] = arg.convert_fn(arguments[arg.id])
-            else:
-                final_args[arg.id] = arguments[arg.id]
-
-    return cls(**final_args)

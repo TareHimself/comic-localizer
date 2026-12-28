@@ -37,7 +37,3 @@ class BasicColorDetector(ColorDetector):
     ) -> list[ColorDetectionResult]:
         results = await asyncio.to_thread(self.do_color_detection, cleaned)
         return results
-
-    @staticmethod
-    def get_name() -> str:
-        return "Basic"

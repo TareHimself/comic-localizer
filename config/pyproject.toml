@@ -1,0 +1,33 @@
+[project]
+name = "comic-localizer-config"
+version = "0.1.0"
+description = "Builds comic-localizer pipelines from YAML, with a registry for your own plugins"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "comic-localizer",
+    "pyyaml>=6.0.3",
+]
+
+[project.optional-dependencies]
+polyglyph = ["comic-localizer[polyglyph]"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.uv.sources]
+comic-localizer = { path = "../localizer", editable = true }
+
+[tool.deptry]
+known_first_party = ["comic_localizer_config"]
+
+[tool.deptry.per_rule_ignores]
+DEP003 = ["torch"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["../localizer/tests/src"]

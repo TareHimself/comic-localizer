@@ -1,0 +1,14 @@
+{
+  "include": [
+    "src"
+  ],
+  "extraPaths": [
+    "src",
+    "../localizer/src"
+  ],
+  "venvPath": "../localizer/tests",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "pythonPlatform": "Linux",
+  "typeCheckingMode": "strict"
+}

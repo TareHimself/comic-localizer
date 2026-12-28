@@ -1,12 +1,10 @@
+from collections.abc import Mapping
+
 from comic_localizer.core.constants import DetectionType
 
 type Label = DetectionType | None
+"""None means that the boxes of a class are ignored"""
 
-TARGETS: dict[str, Label] = {
-    "bubble": DetectionType.TextInBubble,
-    "free": DetectionType.TextOnPage,
-    "ignore": None,
-}
 KNOWN_NAMES: dict[str, Label] = {
     "text_bubble": DetectionType.TextInBubble,
     "bubble": DetectionType.TextInBubble,
@@ -15,11 +13,13 @@ KNOWN_NAMES: dict[str, Label] = {
 }
 
 
-def map_classes(class_names: dict[int, str], label_mapping: str) -> dict[int, Label]:
-    """What each class of a model means. None means that its boxes are ignored."""
+def map_classes(
+    class_names: dict[int, str], label_mapping: Mapping[str, Label] | None
+) -> dict[int, Label]:
+    """What each class of a model means. Without a mapping, the names have to be known."""
     known_classes = f"The model has the classes: {', '.join(class_names.values())}"
-    if label_mapping.strip():
-        labels = _parse(label_mapping, known_classes)
+    if label_mapping:
+        labels = {_key(name): label for name, label in label_mapping.items()}
         extra = labels.keys() - {_key(name) for name in class_names.values()}
         if extra:
             raise ValueError(
@@ -33,24 +33,9 @@ def map_classes(class_names: dict[int, str], label_mapping: str) -> dict[int, La
     if unmapped:
         raise ValueError(
             f"No label mapping for: {', '.join(unmapped)}. {known_classes}. "
-            f'Set it like "{unmapped[0]}=bubble", with one of: {", ".join(TARGETS)}'
+            f'In a config file it looks like "{unmapped[0]}=bubble"'
         )
     return {index: labels[_key(name)] for index, name in class_names.items()}
-
-
-def _parse(label_mapping: str, known_classes: str) -> dict[str, Label]:
-    labels: dict[str, Label] = {}
-    for entry in label_mapping.split(","):
-        name, equals, target = (_key(part) for part in entry.rpartition("="))
-        if not equals or not name or target not in TARGETS:
-            raise ValueError(
-                f'Label mapping "{entry.strip()}" is not name=target, with one of '
-                f"these targets: {', '.join(TARGETS)}. {known_classes}"
-            )
-        if name in labels:
-            raise ValueError(f'Label mapping has "{name}" twice. {known_classes}')
-        labels[name] = TARGETS[target]
-    return labels
 
 
 def _key(name: str) -> str:

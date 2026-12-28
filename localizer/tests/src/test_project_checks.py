@@ -52,6 +52,8 @@ def project_copy(tmp_path: Path) -> Path:
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
+    # Without a repository the linter reads what a build writes at the same time
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     use_installed_packages_for_types(tmp_path)
     return tmp_path
 
@@ -68,7 +70,12 @@ def run_in(project: Path, part: str, command: str) -> subprocess.CompletedProces
     return subprocess.run(
         re.sub(r"--project \S*tests", lambda _: installed_tools, command),
         cwd=project / part,
-        env={**os.environ, "PYTHONPATH": str(project / "localizer/src")},
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(
+                str(project / part / "src") for part in ("localizer", "config")
+            ),
+        },
         shell=True,
         capture_output=True,
         text=True,
@@ -97,7 +104,15 @@ def test_every_check_passes_from_its_part(project_copy: Path):
     assert not failed, "\n".join(failed)
 
 
-@pytest.mark.parametrize("folder", [f"{PACKAGE}/drawing", "localizer/scripts", "cli"])
+@pytest.mark.parametrize(
+    "folder",
+    [
+        f"{PACKAGE}/drawing",
+        "localizer/scripts",
+        "config/src/comic_localizer_config",
+        "cli",
+    ],
+)
 @pytest.mark.parametrize(
     ("check", "code", "message"),
     [
@@ -150,7 +165,7 @@ def test_unused_dependency_fails(project_copy: Path):
 
 def test_stage_importing_another_stage_fails(project_copy: Path):
     (project_copy / PACKAGE / "ocr/sample.py").write_text(
-        "from comic_localizer.drawing.get import get_drawers\n\nprint(get_drawers())\n"
+        "from comic_localizer.drawing.writing import Direction\n\nprint(Direction)\n"
     )
     assert_refused(
         project_copy,

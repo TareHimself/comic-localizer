@@ -2,7 +2,6 @@
 import torch
 
 from comic_localizer.cleaning.patched_ai_cleaner import PatchedAiCleaner
-from comic_localizer.core.plugin import PluginArgument, StringPluginArgument
 from comic_localizer.utils import get_default_torch_device
 
 
@@ -30,20 +29,3 @@ class DeepFillV2Cleaner(PatchedAiCleaner):
 
     def load_model(self, device: torch.device) -> torch.jit.ScriptModule:
         return torch.jit.load(self.model_path, map_location=device).eval()  # type: ignore[return-value]
-
-    @staticmethod
-    def get_name() -> str:
-        return "DeepFillV2"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                "model_path", "Model Path", "Path to the torchscript model"
-            ),
-            *PatchedAiCleaner.get_arguments(),
-        ]
-
-    @staticmethod
-    def is_valid() -> bool:
-        return True

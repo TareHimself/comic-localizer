@@ -1,12 +1,10 @@
 import re
 import jaconv
 import numpy as np
-from comic_localizer.core.plugin import PytorchDevicePluginArgument
 import torch
 from comic_localizer.core.plugin import (
     OCR,
     OcrResult,
-    PluginArgument,
 )
 from comic_localizer.utils import cv2_to_pil, get_default_torch_device
 import asyncio
@@ -66,11 +64,3 @@ class MangaOCR(OCR):
 
     async def extract(self, batch: list[np.ndarray]):
         return await asyncio.to_thread(self.extract_with_model, batch)
-
-    @staticmethod
-    def get_name() -> str:
-        return "Manga (by kha white)"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [PytorchDevicePluginArgument("device", "Device")]

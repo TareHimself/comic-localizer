@@ -11,7 +11,6 @@ and returns a probability map.
 
 import asyncio
 import json
-from importlib.util import find_spec
 
 import cv2
 import numpy as np
@@ -20,12 +19,8 @@ from cv2.typing import MatLike
 
 from comic_localizer.core.plugin import (
     DetectionResult,
-    IntPluginArgument,
-    PluginArgument,
-    PytorchDevicePluginArgument,
     SegmentationResult,
     Segmenter,
-    StringPluginArgument,
 )
 from comic_localizer.core.typing import Polygon
 from comic_localizer.segmentation.assign import FoundText, assign_text
@@ -152,26 +147,3 @@ class TextMaskSegmenter(Segmenter):
         detections: list[list[DetectionResult]],
     ) -> list[list[SegmentationResult]]:
         return await asyncio.to_thread(self.predict, frames, detections)
-
-    @staticmethod
-    def is_valid() -> bool:
-        return find_spec("huggingface_hub") is not None
-
-    @staticmethod
-    def get_name() -> str:
-        return "Text Mask"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                "repo", "Model Repo", "HuggingFace model repo id", _DEFAULT_REPO
-            ),
-            StringPluginArgument(
-                "revision", "Revision", "Tag / branch / commit (blank = latest)", "v3"
-            ),
-            PytorchDevicePluginArgument("device", "Device"),
-            IntPluginArgument(
-                "batch_size", "Batch Size", "Crops per forward pass", 16
-            ),
-        ]

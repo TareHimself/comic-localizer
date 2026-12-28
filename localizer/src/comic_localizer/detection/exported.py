@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Mapping
 from pathlib import Path
 
 import cv2
@@ -6,16 +7,11 @@ import numpy as np
 import torch
 from comic_localizer.core.constants import DetectionType
 from comic_localizer.core.plugin import (
-    BooleanPluginArgument,
     DetectionResult,
     Detector,
-    IntPluginArgument,
-    PluginArgument,
-    PytorchDevicePluginArgument,
-    StringPluginArgument,
 )
 from comic_localizer.detection.free_text import drop_free_text_in_bubbles
-from comic_localizer.detection.labels import map_classes
+from comic_localizer.detection.labels import Label, map_classes
 from comic_localizer.detection.model_file import BOX_VALUES, load_detection_model
 from comic_localizer.detection.pieces import PieceSettings, detect_in_pieces
 from comic_localizer.utils import get_default_torch_device
@@ -29,10 +25,6 @@ SAME_OBJECT = 0.45
 """Shared area as a part of the area both boxes cover"""
 DEFAULT_CONFIDENCE = 70
 IGNORED = -1
-
-
-def _blank_if_missing(value: str | None) -> str:
-    return value or ""
 
 
 def _fit(image: _Picture, size: int) -> tuple[_Picture, float]:
@@ -65,7 +57,7 @@ class ExportedDetector(Detector):
         device: torch.device | None = None,
         confidence: int = DEFAULT_CONFIDENCE,
         skip_free_text: bool = True,
-        label_mapping: str = "",
+        label_mapping: Mapping[str, Label] | None = None,
         split_long_pages: bool = True,
         page_budget: int = PieceSettings.page_budget,
     ) -> None:
@@ -130,52 +122,3 @@ class ExportedDetector(Detector):
 
     async def detect(self, frames: list[np.ndarray]) -> list[list[DetectionResult]]:
         return await asyncio.to_thread(self.predict, frames)
-
-    @staticmethod
-    def get_name() -> str:
-        return "Exported Model"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                "model_path",
-                "Model Path",
-                "Path to a .pt2 file saved with torch.export",
-            ),
-            PytorchDevicePluginArgument("device", "Device"),
-            IntPluginArgument(
-                "confidence",
-                "Confidence",
-                "How sure the model has to be about a box, from 1 to 100 percent",
-                DEFAULT_CONFIDENCE,
-            ),
-            BooleanPluginArgument(
-                "skip_free_text",
-                "Skip Free Text",
-                "Only detect text in bubbles",
-                True,
-            ),
-            StringPluginArgument(
-                "label_mapping",
-                "Label Mapping",
-                "What each class of the model means, as name=bubble, name=free or "
-                "name=ignore with commas between them. Blank for models that use "
-                "text_bubble or bubble, and text_free or text",
-                convert_fn=_blank_if_missing,
-            ),
-            BooleanPluginArgument(
-                "split_long_pages",
-                "Split Long Pages",
-                "Cut long strips into overlapping pieces, so bubbles stay large enough",
-                True,
-            ),
-            IntPluginArgument(
-                "page_budget",
-                "Page Budget",
-                "Pixels that the short side of a page is shrunk to before it is cut "
-                f"into pieces, from 1 to {PieceSettings.piece_length}. Larger values "
-                "show larger bubbles to the model and make more pieces",
-                PieceSettings.page_budget,
-            ),
-        ]

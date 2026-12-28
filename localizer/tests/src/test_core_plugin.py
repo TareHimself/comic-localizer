@@ -1,142 +1,26 @@
-"""Behavior contracts for base plugin types and plugin argument handling."""
+"""Behavior contracts for base plugin types."""
 
 import numpy as np
 import pytest
-import torch
 
 from comic_localizer.core.constants import DetectionType, SegmentationType
 from comic_localizer.core.plugin import (
-    BasePlugin,
-    BooleanPluginArgument,
     Cleaner,
     ColorDetectionResult,
     ColorDetector,
     DetectionResult,
     Detector,
     Drawer,
-    IntPluginArgument,
-    LanguageStringArgument,
     OCR,
     OcrResult,
-    PluginSelectArgumentOption,
-    PytorchDevicePluginArgument,
     Segmenter,
     SegmentationResult,
-    SelectPluginArgument,
-    StringPluginArgument,
     Translator,
-    construct_plugin,
 )
 
 
 WHITE_PIXEL = np.array([255, 255, 255], dtype=np.uint8)
 BLACK_PIXEL = np.array([0, 0, 0], dtype=np.uint8)
-EXAMPLE_PLUGIN_TEXT = "hello"
-ENGLISH_LANGUAGE_NAME = "English"
-ENGLISH_LANGUAGE_TAG = "en"
-FRENCH_LANGUAGE_TAG = "fr-FR"
-FAST_OPTION_NAME = "Fast"
-FAST_OPTION_VALUE = "fast"
-CUDA_ZERO_DEVICE = "cuda:0"
-CUDA_DEVICE = "cuda"
-UNKNOWN_DEVICE = "unknown"
-CPU_DEVICE = "cpu"
-
-
-class ExamplePlugin(BasePlugin):
-    def __init__(self, text="", enabled=False):
-        super().__init__()
-        self.text = text
-        self.enabled = enabled
-
-    @staticmethod
-    def get_arguments():
-        return [
-            StringPluginArgument("text", "Text", "Text value", default="default"),
-            BooleanPluginArgument(
-                "enabled", "Enabled", "Enable flag", default=False, convert_fn=bool
-            ),
-        ]
-
-
-def test_construct_plugin_uses_convert_and_skips_unknown_keys():
-    """construct_plugin should convert known keys and ignore unknown keys safely."""
-    plugin = construct_plugin(
-        ExamplePlugin,
-        {"text": EXAMPLE_PLUGIN_TEXT, "enabled": 1, "ignored": "x"},
-    )
-
-    assert isinstance(plugin, ExamplePlugin)
-    assert plugin.text == EXAMPLE_PLUGIN_TEXT
-    assert plugin.enabled is True
-
-
-def test_int_and_bool_arguments_coerce_string_values_by_default():
-    """IntPluginArgument / BooleanPluginArgument should coerce string inputs
-    (yaml, form posts) even without an explicit convert_fn."""
-
-    class StringySettings(BasePlugin):
-        def __init__(self, count=0, flag=False):
-            super().__init__()
-            self.count = count
-            self.flag = flag
-
-        @staticmethod
-        def get_arguments():
-            return [
-                IntPluginArgument("count", "Count", "How many", default=0),
-                BooleanPluginArgument("flag", "Flag", "Enabled", default=False),
-            ]
-
-    plugin = construct_plugin(StringySettings, {"count": "5", "flag": "true"})
-    assert plugin.count == 5
-    assert plugin.flag is True
-
-    off = construct_plugin(StringySettings, {"count": 2.0, "flag": "no"})
-    assert off.count == 2
-    assert off.flag is False
-
-
-def test_plugin_argument_serialization_variants():
-    """Argument objects should serialize with expected type ids and option payloads."""
-    select = SelectPluginArgument(
-        "mode",
-        "Mode",
-        "How to run",
-        [PluginSelectArgumentOption(FAST_OPTION_NAME, FAST_OPTION_VALUE)],
-        default=FAST_OPTION_VALUE,
-    )
-
-    int_arg = IntPluginArgument("count", "Count", "How many", default=3)
-    bool_arg = BooleanPluginArgument("flag", "Flag", "Enabled", default=True)
-
-    assert select.get()["options"] == [
-        {"name": FAST_OPTION_NAME, "value": FAST_OPTION_VALUE}
-    ]
-    assert int_arg.get()["type"] == 2
-    assert bool_arg.get()["type"] == 3
-
-
-def test_language_string_argument_converts_human_name_and_tag():
-    """Language argument should normalize both language names and already-tagged values."""
-    arg = LanguageStringArgument("language", "Language", "Target language")
-
-    assert arg.convert_lang(ENGLISH_LANGUAGE_NAME) == ENGLISH_LANGUAGE_TAG
-    assert arg.convert_lang(FRENCH_LANGUAGE_TAG) == FRENCH_LANGUAGE_TAG
-
-
-def test_pytorch_device_argument_conversion(monkeypatch):
-    """Device conversion should normalize cuda:0 and fall back to first available device."""
-    monkeypatch.setattr(
-        PytorchDevicePluginArgument,
-        "available_devices_flat",
-        [CPU_DEVICE, CUDA_DEVICE, "mps"],
-    )
-
-    arg = PytorchDevicePluginArgument("device", "Device")
-
-    assert arg.convert_to_torch_device(CUDA_ZERO_DEVICE) == torch.device(CUDA_DEVICE)
-    assert arg.convert_to_torch_device(UNKNOWN_DEVICE) == torch.device(CPU_DEVICE)
 
 
 @pytest.mark.asyncio

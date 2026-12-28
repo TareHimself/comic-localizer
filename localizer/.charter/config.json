@@ -109,7 +109,7 @@
     },
     {
       "path": "src/comic_localizer",
-      "holds": "plugin registry, config loading and shared helpers",
+      "holds": "shared helpers",
       "names": [
         "comic_localizer"
       ],

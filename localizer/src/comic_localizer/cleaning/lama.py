@@ -4,7 +4,6 @@ import torch
 from huggingface_hub import hf_hub_download
 
 from comic_localizer.cleaning.patched_ai_cleaner import PatchedAiCleaner
-from comic_localizer.core.plugin import PluginArgument, StringPluginArgument
 from comic_localizer.utils import get_default_torch_device
 
 _MODEL_REPO = "TareHimself/AnimeMangaInpainting-torchscript"
@@ -50,37 +49,3 @@ class LamaCleaner(PatchedAiCleaner):
             self.repo, self.filename, revision=self.revision or None
         )
         return torch.jit.load(path, map_location=device).eval()  # type: ignore[return-value]
-
-    @staticmethod
-    def get_name() -> str:
-        return "Lama"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                "model_path",
-                "Model Path",
-                "Local torchscript file. Leave blank to download from the Hub.",
-            ),
-            StringPluginArgument(
-                "repo",
-                "Model Repo",
-                "HuggingFace repo id (used when Model Path is blank)",
-                _MODEL_REPO,
-            ),
-            StringPluginArgument(
-                "filename", "Model File", "File within the repo", _MODEL_FILE
-            ),
-            StringPluginArgument(
-                "revision",
-                "Revision",
-                "Tag / branch / commit (blank = latest)",
-                _MODEL_REVISION,
-            ),
-            *PatchedAiCleaner.get_arguments(),
-        ]
-
-    @staticmethod
-    def is_valid() -> bool:
-        return True

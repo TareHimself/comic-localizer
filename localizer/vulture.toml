@@ -1,17 +1,15 @@
 [tool.vulture]
-paths = ["src", "scripts"]
+paths = ["src", "scripts", "../config/src", "../ui/gradio_app.py"]
 exclude = ["*/.venv/*", "*/.local/*"]
 ignore_names = [
-    "construct_image_to_image_pipeline_from_config",
+    "_render",
     "disable_perf",
     "enable_perf",
     "exc",
     "exc_tb",
     "exc_type",
     "exc_value",
-    "get_all",
     "get_autocast",
-    "get_name",
     "has_white",
     "perf",
     "Point",

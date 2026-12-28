@@ -1,0 +1,39 @@
+{
+  "commands": {
+    "build": "uv build --wheel",
+    "types": "uv run --locked --project ../localizer/tests basedpyright",
+    "lint": "uv run --locked --project ../localizer/tests ruff check . && uv run --locked --project ../localizer/tests ruff format --check .",
+    "unused": "uv run --locked --project ../localizer/tests vulture --config vulture.toml && uv run --locked --project ../localizer/tests deptry .",
+    "size": "uv run --locked --project ../localizer/tests ruff check --select C901,PLR0915 .",
+    "test": "uv run --locked --project ../localizer/tests pytest tests",
+    "story": "uv run --locked --project ../localizer/tests pytest \"{file}::{name}\""
+  },
+  "folders": [
+    {
+      "path": "src/comic_localizer_config/builtin",
+      "holds": "options of the plugins in comic-localizer, one file per stage",
+      "names": [
+        "comic_localizer_config.builtin"
+      ],
+      "mayImport": [
+        "src/comic_localizer_config"
+      ]
+    },
+    {
+      "path": "src/comic_localizer_config",
+      "holds": "kinds of options, the registry, installed plugin packages and reading YAML files",
+      "names": [
+        "comic_localizer_config"
+      ],
+      "mayImport": [
+        "src/comic_localizer_config/builtin"
+      ]
+    }
+  ],
+  "importsCheckedBy": {
+    "missing": "two folders, and each may import the other"
+  },
+  "testPaths": [
+    "tests"
+  ]
+}

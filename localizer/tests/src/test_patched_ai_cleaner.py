@@ -82,12 +82,6 @@ def test_base_class_load_model_must_be_overridden():
         PatchedAiCleaner()
 
 
-def test_base_arguments_no_longer_expose_a_model_path():
-    ids = {a.id for a in PatchedAiCleaner.get_arguments()}
-    assert "model_path" not in ids
-    assert {"inpaint_patches", "patch_padding", "device"} <= ids
-
-
 def test_deepfillv2_loads_from_its_model_path(monkeypatch):
     seen = {}
     sentinel = object()
@@ -108,12 +102,6 @@ def test_deepfillv2_loads_from_its_model_path(monkeypatch):
     assert cleaner.model is sentinel
     assert seen["path"] == "/models/deepfill.pt"
     assert seen["map_location"] == torch.device("cpu")
-
-
-def test_deepfillv2_exposes_model_path_plus_the_base_arguments():
-    ids = [a.id for a in DeepFillV2Cleaner.get_arguments()]
-    assert ids[0] == "model_path"
-    assert {"inpaint_patches", "patch_padding", "device"} <= set(ids)
 
 
 def _fake_jit_load(seen: dict, sentinel):
@@ -189,9 +177,3 @@ def test_lama_uses_a_local_model_path_when_given(monkeypatch):
 
     assert cleaner.model is sentinel
     assert seen["path"] == "/models/lama.pt"
-
-
-def test_lama_exposes_model_path_and_hub_arguments():
-    ids = [a.id for a in LamaCleaner.get_arguments()]
-    assert ids[:4] == ["model_path", "repo", "filename", "revision"]
-    assert {"inpaint_patches", "patch_padding", "device"} <= set(ids)

@@ -1,8 +1,9 @@
 # UI
 
 A [Gradio](https://www.gradio.app/) front-end for the comic-localizer pipeline.
-Every plugin's options are rendered from its `get_arguments()`, so new plugins
-need no UI work.
+The plugins in the [registry](../config/README.md) show up with their options, also
+[your own](../config/README.md#add-your-own-plugin). Color detectors have no menu here. Set
+them in a file for the CLI.
 
 ## Install
 
@@ -23,5 +24,4 @@ drawer in Translate mode), fill in its options, upload a page, and hit **Run**.
 The result comes back as a before/after slider.
 
 **Save config** downloads the current selection as a `pipeline:` YAML; **Load
-config** restores it. That file is the same format `comic_localizer` reads via
-`construct_image_to_image_pipeline_from_config`, so it works with the CLI too.
+config** restores it. The CLI reads the same files.

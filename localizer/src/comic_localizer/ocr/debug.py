@@ -1,10 +1,7 @@
 import numpy as np
 from comic_localizer.core.plugin import (
-    LanguageStringArgument,
     OCR,
     OcrResult,
-    StringPluginArgument,
-    PluginArgument,
 )
 from comic_localizer.utils import get_default_language
 
@@ -19,20 +16,3 @@ class DebugOCR(OCR):
 
     async def extract(self, batch: list[np.ndarray]):
         return [OcrResult(text=self.to_write, language=self.language) for _ in batch]
-
-    @staticmethod
-    def get_name() -> str:
-        return "Debug"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="text", name="Debug Text", description="What to output"
-            ),
-            LanguageStringArgument(
-                id="language",
-                name="Output Language",
-                description="The language the output text is",
-            ),
-        ]

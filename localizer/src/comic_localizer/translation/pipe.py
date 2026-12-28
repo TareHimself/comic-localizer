@@ -9,7 +9,3 @@ class PipeTranslator(Translator):
 
     async def translate(self, batch: list[OcrResult]):
         return [TranslatorResult(a.text, language=a.language) for a in batch]
-
-    @staticmethod
-    def get_name() -> str:
-        return "Pipe"

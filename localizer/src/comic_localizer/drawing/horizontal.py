@@ -6,9 +6,6 @@ import asyncio
 from comic_localizer.core.plugin import (
     ColorDetectionResult,
     Drawer,
-    StringPluginArgument,
-    PluginArgument,
-    IntPluginArgument,
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon
@@ -145,42 +142,3 @@ class HorizontalDrawer(Drawer):
                 for polygon, translation, color in zip(polygons, translations, colors)
             ]
         )
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="font_file",
-                name="Font File",
-                description="The font file to draw with",
-                default="",
-            ),
-            IntPluginArgument(
-                id="max_font_size",
-                name="Max Font Size",
-                description="The max font size for the sizing algorithm",
-                default=30,
-            ),
-            IntPluginArgument(
-                id="min_font_size",
-                name="Min Font Size",
-                description="The min font size for the sizing algorithm",
-                default=5,
-            ),
-            IntPluginArgument(
-                id="line_spacing",
-                name="Line Spacing",
-                description="Space between lines",
-                default=2,
-            ),
-            IntPluginArgument(
-                id="margin",
-                name="Margin",
-                description="",
-                default=3,
-            ),
-        ]
-
-    @staticmethod
-    def get_name() -> str:
-        return "Horizontal"
