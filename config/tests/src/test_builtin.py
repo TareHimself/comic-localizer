@@ -292,3 +292,10 @@ def test_the_default_device_is_the_first_card(monkeypatch):
     assert device.default == "cuda:0"
     assert [name for _, name in device.choices][:3] == ["cpu", "cuda:0", "cuda:1"]
     assert device.argument_from("cuda:1") == torch.device("cuda:1")
+
+
+@pytest.mark.parametrize("name", ["HuggingFaceTranslator", "CTranslateTranslator"])
+def test_local_translators_say_that_the_model_has_to_know_the_language(name: str):
+    options = {option.name: option for option in REGISTRY.entry(name).options}
+    for setting in ("input_language", "output_language"):
+        assert options[setting].description.endswith("The model has to know it")

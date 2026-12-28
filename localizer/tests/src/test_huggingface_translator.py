@@ -42,7 +42,7 @@ BATCH = ["時間がない", "hello world", "", "今日は time"]
                 "__ja__" + "__fa__" * 10,
             ],
         ),
-        (tiny_models.save_nllb, "jpn_Jpan", "en", ["こ", "間すねd", "", ""]),
+        (tiny_models.save_nllb, "ja", "en", ["こ", "", "こは", "こ"]),
     ],
 )
 def test_it_translates_a_batch(save_model, source, target, texts, tmp_path):

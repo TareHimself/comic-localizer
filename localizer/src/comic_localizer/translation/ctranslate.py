@@ -1,5 +1,6 @@
 import os
 import asyncio
+from typing import Any
 
 import ctranslate2
 import torch
@@ -11,6 +12,7 @@ from comic_localizer.core.plugin import (
     TranslatorResult,
     OcrResult,
 )
+from comic_localizer.translation.model_language import find_language, known_languages
 from comic_localizer.utils import (
     get_default_language,
     get_default_torch_device,
@@ -35,20 +37,19 @@ class CTranslateTranslator(Translator):
         # ctranslate2 only supports cpu/cuda, unlike the pytorch device picker
         # which can also offer mps.
         ct2_device = "cuda" if device.type == "cuda" else "cpu"
-        self.translator = ctranslate2.Translator(model_dir, device=ct2_device)
-        self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
-        self.input_language = input_language
+        self.tokenizer: Any = AutoTokenizer.from_pretrained(model_dir)  # pyright: ignore[reportUnknownMemberType]
         self.output_language = standardize_language_code(output_language)
-        # src_lang/target prefix are only meaningful for multilingual tokenizers
-        # (mBART/M2M100/NLLB/etc.) that define src_lang. MarianMT (the default
-        # model) doesn't, so only apply them when the tokenizer supports it.
-        self._supports_lang_pair = hasattr(self.tokenizer, "src_lang")
         self._target_prefix_token = None
-        if self._supports_lang_pair:
-            self.tokenizer.src_lang = self.input_language
+        codes = known_languages(self.tokenizer)  # pyright: ignore[reportUnknownMemberType]
+        if codes is not None:
+            self.tokenizer.src_lang = find_language(
+                "input_language", input_language, codes
+            )
+            target = find_language("output_language", output_language, codes)
             self._target_prefix_token = getattr(
                 self.tokenizer, "lang_code_to_token", {}
-            ).get(self.output_language, self.output_language)
+            ).get(target, target)
+        self.translator: Any = ctranslate2.Translator(model_dir, device=ct2_device)  # pyright: ignore[reportUnknownMemberType]
 
     def predict(self, batch: list[OcrResult]):
         sources = [
@@ -58,7 +59,7 @@ class CTranslateTranslator(Translator):
 
         kwargs = (
             {"target_prefix": [[self._target_prefix_token] for _ in sources]}
-            if self._supports_lang_pair
+            if self._target_prefix_token is not None
             else {}
         )
         results = self.translator.translate_batch(sources, **kwargs)
@@ -66,7 +67,7 @@ class CTranslateTranslator(Translator):
         texts = []
         for result in results:
             tokens = result.hypotheses[0]
-            if self._supports_lang_pair and tokens[:1] == [self._target_prefix_token]:
+            if tokens[:1] == [self._target_prefix_token]:
                 tokens = tokens[1:]
             texts.append(
                 self.tokenizer.decode(

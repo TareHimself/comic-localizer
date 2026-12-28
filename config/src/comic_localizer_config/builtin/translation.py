@@ -74,8 +74,15 @@ def add_translators(registry: Registry) -> None:
 def _local_model_options() -> list[Option]:
     return [
         Language(
-            "input_language", "Input Language", "The language to translate from", "ja"
+            "input_language",
+            "Input Language",
+            "The language to translate from. The model has to know it",
+            "ja",
         ),
-        Language("output_language", "Output Language", "The language to translate to"),
+        Language(
+            "output_language",
+            "Output Language",
+            "The language to translate to. The model has to know it",
+        ),
         Device("device", "Device"),
     ]
