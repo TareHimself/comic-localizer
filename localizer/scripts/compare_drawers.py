@@ -26,7 +26,7 @@ from comic_localizer.core.plugin import (
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon
-from comic_localizer.detection.yolo import YoloDetector
+from comic_localizer.detection.exported import ExportedDetector
 from comic_localizer.drawing.horizontal import HorizontalDrawer
 from comic_localizer.drawing.polyglyph import (
     DrawnText,
@@ -39,7 +39,7 @@ from comic_localizer.pipelines.image_to_image import (
     ImageToImagePipeline,
     describe_size,
 )
-from comic_localizer.segmentation.yolo import YoloSegmenter
+from comic_localizer.segmentation.text_mask import TextMaskSegmenter
 from comic_localizer.utils import (
     find_best_font_size,
     largest_rectangle_inside,
@@ -493,17 +493,14 @@ def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pages", type=Path, required=True, help="folder of pages")
     parser.add_argument("--font", type=Path, required=True, help="font file")
-    parser.add_argument("--detector", required=True, help="YOLO detection model")
-    parser.add_argument("--segmenter", required=True, help="YOLO segmentation model")
+    parser.add_argument("--detector", required=True, help="detection model (.pt2)")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     options = parser.parse_args(arguments)
 
     options.output.mkdir(parents=True, exist_ok=True)
     report = asyncio.run(
         compare_folder(
-            PagePreparation(
-                YoloDetector(options.detector), YoloSegmenter(options.segmenter)
-            ),
+            PagePreparation(ExportedDetector(options.detector), TextMaskSegmenter()),
             Comparison(options.font, options.output),
             options.pages,
         )

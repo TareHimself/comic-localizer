@@ -8,12 +8,12 @@ import numpy as np
 import pytest
 from comic_localizer.core.constants import DetectionType
 from comic_localizer.core.plugin import DetectionResult, Detector
+from comic_localizer.detection.free_text import drop_free_text_in_bubbles
 from comic_localizer.detection.pieces import (
     PieceSettings,
     detect_in_pieces,
     split_page,
 )
-from comic_localizer.detection.yolo import drop_free_text_in_bubbles
 
 type Box = tuple[int, int, int, int]
 type Answer = tuple[DetectionType, Box, float]
