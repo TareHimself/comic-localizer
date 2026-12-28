@@ -1,13 +1,15 @@
-from comic_localizer.core.plugin import (
-    Translator,
-)
-import torch
-from transformers import pipeline
-from comic_localizer.core.plugin import (
-    TranslatorResult,
-    OcrResult,
-)
 import asyncio
+from typing import Any
+
+import torch
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+from comic_localizer.core.plugin import (
+    OcrResult,
+    Translator,
+    TranslatorResult,
+)
+from comic_localizer.generation import length_limit
 from comic_localizer.utils import (
     get_default_language,
     get_default_torch_device,
@@ -26,40 +28,38 @@ class HuggingFaceTranslator(Translator):
         device: torch.device = get_default_torch_device(),
     ) -> None:
         super().__init__()
-        self.pipeline = pipeline(
-            "translation",
-            model=model_url,
-            device=device,
-        )
-        # src_lang/tgt_lang are only meaningful for multilingual tokenizers
-        # (mBART/M2M100/NLLB/etc.) that define _build_translation_inputs.
-        # MarianMT (the default model) doesn't, and transformers silently
-        # ignores them for it, so only pass them when the tokenizer supports it.
-        self._supports_lang_pair = hasattr(
-            self.pipeline.tokenizer, "_build_translation_inputs"
-        )
+        self.tokenizer: Any = AutoTokenizer.from_pretrained(model_url)  # pyright: ignore[reportUnknownMemberType]
+        self.model: Any = AutoModelForSeq2SeqLM.from_pretrained(model_url).to(device)  # pyright: ignore[reportUnknownMemberType]
         self.input_language = input_language
         self.output_language = standardize_language_code(output_language)
-        # if torch.cuda.is_available():
-        #     self.pipeline.cuda()
-        # elif torch.backends.mps.is_available():
-        #     self.pipeline.to('mps')
 
-    def predict(self, batch: list[OcrResult]):
-        with torch.inference_mode():
-            extra = (
-                {"src_lang": self.input_language, "tgt_lang": self.output_language}
-                if self._supports_lang_pair
-                else {}
+    def _tokenize(self, text: str) -> Any:
+        # Only tokenizers of multilingual models (mBART, M2M100, NLLB) have this.
+        if hasattr(self.tokenizer, "_build_translation_inputs"):
+            return self.tokenizer._build_translation_inputs(
+                text,
+                return_tensors="pt",
+                src_lang=self.input_language,
+                tgt_lang=self.output_language,
             )
-            results = self.pipeline([x.text for x in batch], **extra)
-            return results
+        return self.tokenizer(text, return_tensors="pt")
+
+    def _translate_text(self, text: str) -> str:
+        inputs = self._tokenize(text).to(self.model.device)
+        inputs.pop("token_type_ids", None)
+        [tokens] = self.model.generate(
+            **inputs,
+            num_beams=4,
+            **length_limit(self.model.generation_config.max_length),
+        )
+        return self.tokenizer.decode(
+            tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False
+        )
+
+    def predict(self, batch: list[OcrResult]) -> list[str]:
+        with torch.inference_mode():
+            return [self._translate_text(x.text) for x in batch]
 
     async def translate(self, batch: list[OcrResult]):
-        # return [print(y) for y in self.pipeline([x.text for x in batch])]
-        results = await asyncio.to_thread(self.predict, batch)
-
-        return [
-            TranslatorResult(y["translation_text"], language=self.output_language)
-            for y in results
-        ]
+        texts = await asyncio.to_thread(self.predict, batch)
+        return [TranslatorResult(x, language=self.output_language) for x in texts]

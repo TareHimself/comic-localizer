@@ -1,69 +1,57 @@
-"""Tests for HuggingFaceTranslator src_lang/tgt_lang gating logic.
+"""HuggingFaceTranslator writes what transformers 4.57.3's translation pipeline wrote."""
 
-These tests monkeypatch transformers.pipeline entirely so they don't download
-or load a real model, and don't depend on the installed transformers version
-supporting the "translation" task.
-"""
+import asyncio
 
-from types import SimpleNamespace
-
+import pytest
+import tiny_models
 import torch
-
-from comic_localizer.translation import huggingface as huggingface_module
 from comic_localizer.core.plugin import OcrResult
+from comic_localizer.translation.huggingface import HuggingFaceTranslator
+
+BATCH = ["時間がない", "hello world", "", "今日は time"]
 
 
-class _FakeTokenizerWithLangPair:
-    def _build_translation_inputs(self, *args, **kwargs):
-        raise NotImplementedError
-
-
-class _FakeTokenizerWithoutLangPair:
-    pass
-
-
-class _FakePipeline:
-    def __init__(self, tokenizer):
-        self.tokenizer = tokenizer
-        self.calls = []
-
-    def __call__(self, texts, **kwargs):
-        self.calls.append(kwargs)
-        return [{"translation_text": f"out:{t}"} for t in texts]
-
-
-def _make_translator(monkeypatch, tokenizer):
-    fake_pipeline = _FakePipeline(tokenizer)
-    monkeypatch.setattr(
-        huggingface_module, "pipeline", lambda *a, **k: fake_pipeline
-    )
-    translator = huggingface_module.HuggingFaceTranslator(
-        model_url="fake-model", input_language="ja", output_language="en"
-    )
-    return translator, fake_pipeline
-
-
-def test_predict_omits_lang_kwargs_for_marian_style_tokenizer(monkeypatch):
-    """MarianTokenizer (the default model's tokenizer) has no
-    _build_translation_inputs, so src_lang/tgt_lang must not be passed."""
-    translator, fake_pipeline = _make_translator(
-        monkeypatch, _FakeTokenizerWithoutLangPair()
-    )
-
-    with torch.inference_mode():
-        translator.predict([OcrResult("hello", "ja")])
-
-    assert fake_pipeline.calls == [{}]
-
-
-def test_predict_includes_lang_kwargs_for_multilingual_tokenizer(monkeypatch):
-    """Multilingual tokenizers (mBART/M2M100/NLLB-style) that define
-    _build_translation_inputs should receive src_lang/tgt_lang."""
-    translator, fake_pipeline = _make_translator(
-        monkeypatch, _FakeTokenizerWithLangPair()
+@pytest.mark.parametrize(
+    ("save_model", "source", "target", "texts"),
+    [
+        (
+            tiny_models.save_marian,
+            "ja",
+            "en",
+            ["wgogogowgogogogogo", "oggggggggg", "wwwwwwwwww", "w日w日日日日w日w"],
+        ),
+        (
+            tiny_models.save_m2m100,
+            "ja",
+            "en",
+            [
+                "__en__" + "__gl__" * 10,
+                "__en__" + "__gl__" * 10,
+                "__en__" + "__gl__" + "__lv__" * 9,
+                "__en__すねががががががががが",
+            ],
+        ),
+        (
+            tiny_models.save_m2m100,
+            "en",
+            "ja",
+            [
+                "__ja__" + "__ca__" + "__gl__" * 9,
+                "__ja__" * 5 + "__ca__" + "__gl__" * 5,
+                "__ja__" + "__fa__" * 10,
+                "__ja__" + "__fa__" * 10,
+            ],
+        ),
+        (tiny_models.save_nllb, "jpn_Jpan", "en", ["こ", "間すねd", "", ""]),
+    ],
+)
+def test_it_translates_a_batch(save_model, source, target, texts, tmp_path):
+    save_model(tmp_path)
+    translator = HuggingFaceTranslator(
+        str(tmp_path), source, target, torch.device("cpu")
     )
 
-    with torch.inference_mode():
-        translator.predict([OcrResult("hello", "ja")])
+    results = asyncio.run(translator.translate([OcrResult(x, source) for x in BATCH]))
 
-    assert fake_pipeline.calls == [{"src_lang": "ja", "tgt_lang": "en"}]
+    assert [x.text for x in results] == texts
+    assert {x.language for x in results} == {target}
