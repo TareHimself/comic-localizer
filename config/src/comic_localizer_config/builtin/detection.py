@@ -1,5 +1,9 @@
 from comic_localizer.core.constants import DetectionType
 from comic_localizer.detection.exported import DEFAULT_CONFIDENCE, ExportedDetector
+from comic_localizer.detection.model_download import (
+    PUBLISHED_REPO,
+    PUBLISHED_REVISION,
+)
 from comic_localizer.detection.pieces import PieceSettings
 
 from comic_localizer_config.options import Device, Integer, Text, Toggle, is_blank
@@ -20,7 +24,21 @@ def add_detectors(registry: Registry) -> None:
             Text(
                 "model_path",
                 "Model Path",
-                "Path to a .pt2 file saved with torch.export",
+                "Local .pt2 file saved with torch.export. Leave blank to download from "
+                "the Hub.",
+                "",
+            ),
+            Text(
+                "repo",
+                "Model Repo",
+                "HuggingFace repo id (used when Model Path is blank)",
+                PUBLISHED_REPO,
+            ),
+            Text(
+                "revision",
+                "Revision",
+                "Tag / branch / commit (blank = latest, used when Model Path is blank)",
+                PUBLISHED_REVISION,
             ),
             Device("device", "Device"),
             Integer(

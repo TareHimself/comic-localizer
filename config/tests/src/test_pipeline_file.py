@@ -42,8 +42,11 @@ async def translated(folder: Path, drawer: str, **args: object) -> np.ndarray:
 def test_the_example_config_of_the_cli_builds_its_pipeline(tmp_path, monkeypatch):
     config = yaml.safe_load((ROOT / "cli/example_config.yaml").read_text("utf-8"))
     stages = config["pipeline"]
-    stages["detector"]["args"]["model_path"] = str(
-        save_model(tmp_path / "model.pt2", [Paint(RED, "bubble"), Paint(GREEN, "text")])
+    paints = [Paint(RED, "bubble"), Paint(GREEN, "text")]
+    model = save_model(tmp_path / "model.pt2", paints)
+    monkeypatch.setattr(
+        "comic_localizer.detection.model_download.hf_hub_download",
+        lambda repo, file, revision: str(model),
     )
     stages["drawer"]["args"]["font_file"] = FONT
     assert stages["segmenter"]["args"]["device"] == "cuda"
@@ -106,7 +109,7 @@ def test_a_file_picks_some_stages(tmp_path):
             {"ocr": {"class": "DebugOCR", "args": {"txt": "a"}}},
             "DebugOCR has no option txt. It has: text, language",
         ),
-        ({"detector": {"class": "ExportedDetector"}}, "ExportedDetector needs model_"),
+        ({"drawer": {"class": "HorizontalDrawer"}}, "HorizontalDrawer needs font_"),
     ],
 )
 def test_a_wrong_file_says_what_is_wrong(tmp_path, stages, message):

@@ -12,6 +12,11 @@ from comic_localizer.core.plugin import (
 )
 from comic_localizer.detection.free_text import drop_free_text_in_bubbles
 from comic_localizer.detection.labels import Label, map_classes
+from comic_localizer.detection.model_download import (
+    PUBLISHED_REPO,
+    PUBLISHED_REVISION,
+    download_model,
+)
 from comic_localizer.detection.model_file import BOX_VALUES, load_detection_model
 from comic_localizer.detection.pieces import PieceSettings, detect_in_pieces
 from comic_localizer.utils import get_default_torch_device
@@ -53,13 +58,15 @@ def _once_per_object(
 class ExportedDetector(Detector):
     def __init__(
         self,
-        model_path: str,
+        model_path: str = "",
         device: torch.device | None = None,
         confidence: int = DEFAULT_CONFIDENCE,
         skip_free_text: bool = True,
         label_mapping: Mapping[str, Label] | None = None,
         split_long_pages: bool = True,
         page_budget: int = PieceSettings.page_budget,
+        repo: str = PUBLISHED_REPO,
+        revision: str = PUBLISHED_REVISION,
     ) -> None:
         super().__init__()
         if not 1 <= confidence <= 100:
@@ -69,7 +76,9 @@ class ExportedDetector(Detector):
         self.confidence = confidence / 100
         self.skip_free_text = skip_free_text
         self.split_long_pages = split_long_pages
-        self.model = load_detection_model(Path(model_path), self.device)
+        is_local = bool(model_path.strip())
+        path = Path(model_path) if is_local else download_model(repo, revision)
+        self.model = load_detection_model(path, self.device)
         labels = map_classes(dict(enumerate(self.model.classes)), label_mapping)
         self.kinds = np.array(
             [IGNORED if label is None else label.value for label in labels.values()]

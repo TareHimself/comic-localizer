@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 import torch
 from comic_localizer.core.constants import DetectionType
+from comic_localizer.detection.exported import ExportedDetector
 from comic_localizer.drawing.horizontal import HorizontalDrawer
 from comic_localizer.pipelines.image_to_image import STAGES
 from comic_localizer.segmentation.text_mask import TextMaskSegmenter
@@ -57,6 +58,8 @@ OFFERED: dict[str, dict[str, tuple[str, dict[str, Any]]]] = {
             "Exported Model",
             {
                 "model_path": "",
+                "repo": "TareHimself/comic-detector",
+                "revision": "v1",
                 "device": "cpu",
                 "confidence": 70,
                 "skip_free_text": True,
@@ -213,6 +216,31 @@ def test_an_option_left_out_gets_the_default_of_the_ui(monkeypatch):
     for args in ({}, {"revision": None}, {"revision": ""}):
         REGISTRY.build({"class": "TextMaskSegmenter", "args": args})
     assert revisions == ["v3", "", ""]
+
+
+def test_the_detector_says_when_its_model_settings_count(monkeypatch):
+    options = {
+        option.name: option for option in REGISTRY.entry("ExportedDetector").options
+    }
+    assert "Leave blank to download" in options["model_path"].description
+    for name, label in (("repo", "Model Repo"), ("revision", "Revision")):
+        assert options[name].label == label
+        assert "used when Model Path is blank" in options[name].description
+
+    built = []
+    monkeypatch.setattr(
+        ExportedDetector,
+        "__init__",
+        lambda self, model_path, repo, revision, **_: built.append(
+            (model_path, repo, revision)
+        ),
+    )
+    ours = "TareHimself/comic-detector"
+    for blank in (None, ""):
+        args = {"model_path": blank, "revision": blank}
+        REGISTRY.build({"class": "ExportedDetector", "args": args})
+    REGISTRY.build({"class": "ExportedDetector"})
+    assert built == [*[("", ours, "")] * 2, ("", ours, "v1")]
 
 
 @pytest.mark.parametrize(

@@ -13,12 +13,12 @@ Extensible comic localizer
 - A basic [CLI](./cli/README.md) example
   
 ## Limitations
-- No detection model is included. [Model files](./localizer/ARCHITECTURE.md#model-files) describes what the detector needs
 - Currently no form of text color detection so text will always be black
 - Only horizontal left to right text layout is supported for output
-- Aside from the text mask model, all models are general-purpose and may or may not work well on manga
+- Aside from the detection and text mask models, all models are general-purpose and may or may not work well on manga
 
 ## Models Included
+- [Detection](https://huggingface.co/TareHimself/comic-detector) of bubbles and text. You can also [use another version or your own](./localizer/README.md#detection-model)
 - Text mask segmentation
 - deepfillv2 inpainting
 - lama inpainting

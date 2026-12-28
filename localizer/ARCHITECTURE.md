@@ -80,7 +80,7 @@ A config file looks like this. `class: Default` leaves a stage out:
 
 ```yaml
 pipeline:
-  detector: {class: ExportedDetector, args: {model_path: "model.pt2"}}
+  detector: {class: ExportedDetector}
   segmenter: {class: TextMaskSegmenter, args: {device: cuda}}
   cleaner: {class: OpenCvCleaner}
   translator: {class: DeepLTranslator, args: {auth_key: "...", language: "en"}}
@@ -93,7 +93,7 @@ pipeline:
 
 | Category | Implementations |
 |---|---|
-| Detector | `ExportedDetector` (any model saved with `torch.export`). See [Model files](#model-files) |
+| Detector | `ExportedDetector` (any model saved with `torch.export`, by default a published one that it downloads). See [Model files](#model-files) |
 | Segmenter | `TextMaskSegmenter` (finds single letters inside each detection). See [Text assignment](#text-assignment) |
 | Cleaner | `AllWhiteCleaner`, `OpenCvCleaner` (`cv2.inpaint`), `LamaCleaner`, `DeepFillV2Cleaner` (both share `PatchedAiCleaner`: torch-scripted inpainting models, optionally run per-patch instead of on the whole frame). `LamaCleaner` needs no `model_path` -- it pulls its default model from the Hub; `model_path` may be a local file, a `owner/name` repo id, or `owner/name:filename`. |
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
@@ -121,6 +121,10 @@ the model:
 | Input | `uint8`, shape `[pages, 3, size, size]`, RGB. The page is shrunk to fit at the top left, the rest is gray (114). The number of pages must be dynamic |
 | Output | shape `[pages, boxes, 4 + classes]`: left, top, right, bottom in pixels of the input, then a score from 0 to 1 for each class |
 | `detector.json` in the extra files | `classes`: the class names in the order of the scores. `input_size`: `size` in pixels |
+
+The file is `model_path`, or if that is blank, the `model.pt2` of the Hugging Face
+`repo` at the tag, branch or commit `revision`. `detection/model_download.py` holds
+the defaults. A blank `revision` means the newest.
 
 The file is checked when the detector loads. Several boxes for one object are
 fine: of boxes with the same meaning (bubble or free text) that share more than
