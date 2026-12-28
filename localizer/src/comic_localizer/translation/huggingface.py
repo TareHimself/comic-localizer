@@ -1,6 +1,4 @@
 from comic_localizer.core.plugin import (
-    LanguageStringArgument,
-    PytorchDevicePluginArgument,
     Translator,
 )
 import torch
@@ -8,8 +6,6 @@ from transformers import pipeline
 from comic_localizer.core.plugin import (
     TranslatorResult,
     OcrResult,
-    StringPluginArgument,
-    PluginArgument,
 )
 import asyncio
 from comic_localizer.utils import (
@@ -66,32 +62,4 @@ class HuggingFaceTranslator(Translator):
         return [
             TranslatorResult(y["translation_text"], language=self.output_language)
             for y in results
-        ]
-
-    @staticmethod
-    def get_name() -> str:
-        return "Hugging Face"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-
-        return [
-            StringPluginArgument(
-                id="model_url",
-                name="Model",
-                description="The Hugging Face translation model to use",
-                default="Helsinki-NLP/opus-mt-ja-en",
-            ),
-            LanguageStringArgument(
-                id="input_language",
-                name="Input Language",
-                description="The language to translate from",
-                default="ja",
-            ),
-            LanguageStringArgument(
-                id="output_language",
-                name="Output Language",
-                description="The language to translate to",
-            ),
-            PytorchDevicePluginArgument("device", "Device"),
         ]

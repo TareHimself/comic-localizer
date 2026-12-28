@@ -1,12 +1,8 @@
 # Adapted from https://github.com/enesmsahin/simple-lama-inpainting , maybe setup our own repo in the future since I can't make sense of the original lama repo
 from comic_localizer.core.plugin import (
     Cleaner,
-    PluginArgument,
-    PytorchDevicePluginArgument,
     SegmentationResult,
     DetectionResult,
-    IntPluginArgument,
-    BooleanPluginArgument,
 )
 import numpy as np
 import cv2
@@ -292,37 +288,3 @@ class PatchedAiCleaner(Cleaner):
         return await asyncio.to_thread(
             self.clean_sync, frames, masks, segments, detections
         )
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            BooleanPluginArgument(
-                "inpaint_patches",
-                "InPaint Patches",
-                "True to inpaint patches instead of the whole image",
-                True,
-            ),
-            IntPluginArgument(
-                "patch_padding",
-                "Patch Padding",
-                "Padding to apply to patches for inpainting context",
-                4,
-            ),
-            PytorchDevicePluginArgument("device", "Device"),
-            IntPluginArgument(
-                "grouping_bucket_size",
-                "Grouping Bucket Size",
-                "Pixel bucket size for grouping",
-                512,
-            ),
-            IntPluginArgument(
-                "max_group_pixels",
-                "Max Pixels Per Group",
-                "Maximum number of pixels in a group (i.e. sum([width * height for image in group]))",
-                2048 * 2048 * 4,
-            ),
-        ]
-
-    @staticmethod
-    def is_valid() -> bool:
-        return True

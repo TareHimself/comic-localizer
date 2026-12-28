@@ -5,10 +5,7 @@ from more_itertools import chunked
 import numpy as np
 from comic_localizer.core.plugin import (
     OCR,
-    IntPluginArgument,
     OcrResult,
-    PluginArgument,
-    StringPluginArgument,
 )
 from comic_localizer.atlas_packing import AtlasLayout, Placement, pack_into_atlases
 from comic_localizer.utils import get_default_language, lingua_lang_to_lang_code
@@ -261,33 +258,3 @@ class GoogleCloudOCR(OCR):
         await self._refine_languages(ocr_results)
 
         return ocr_results
-
-    @staticmethod
-    def get_name() -> str:
-        return "Google Cloud OCR"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="api_key", name="API Key", description="Google cloud Vision API key"
-            ),
-            IntPluginArgument(
-                id="bin_size",
-                name="Composite Size",
-                description="Target width/height (px) of each packed composite image sent to Vision",
-                default=DEFAULT_BIN_SIZE,
-            ),
-            IntPluginArgument(
-                id="padding",
-                name="Crop Padding",
-                description="Gap (px) enforced between crops packed into the same composite",
-                default=DEFAULT_PADDING,
-            ),
-            IntPluginArgument(
-                id="byte_cap",
-                name="Composite Byte Cap",
-                description="Max estimated raw bytes per composite before it's split further",
-                default=DEFAULT_BYTE_CAP_BYTES,
-            ),
-        ]

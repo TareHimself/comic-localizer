@@ -1,39 +1,19 @@
 import logging
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
-import yaml
-from comic_localizer.core.constants import DetectionType
 from comic_localizer.core.plugin import (
     ColorDetectionResult,
-    DetectionResult,
-    Detector,
     TranslatorResult,
 )
-from comic_localizer.drawing.get import get_drawers
-from comic_localizer.drawing.horizontal import HorizontalDrawer
 from comic_localizer.drawing.polyglyph import PolyglyphDrawer, remove_letters
-from comic_localizer.get import (
-    construct_image_to_image_pipeline_from_config,
-    construct_plugin_by_name,
-)
 from fontTools.ttLib import TTFont
 
 FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
 RED = np.array([255, 0, 0], np.uint8)
 BLUE = np.array([0, 0, 255], np.uint8)
 BUBBLE = (40, 30, 240, 170)
-
-
-class OneBubble(Detector):
-    async def detect(self, frames):
-        return [
-            [DetectionResult(DetectionType.TextInBubble, np.array(BUBBLE), 1.0)]
-            for _ in frames
-        ]
 
 
 def white(height: int, width: int) -> np.ndarray:
@@ -49,57 +29,8 @@ def text_colors(outline_size: int) -> ColorDetectionResult:
     return ColorDetectionResult(RED, outline_size, BLUE)
 
 
-async def translate_page(tmp_path: Path, drawer: str, args: dict) -> np.ndarray:
-    config = {
-        "pipeline": {
-            "ocr": {"class": "DebugOCR", "args": {"text": "Hello there, captain!"}},
-            "translator": {"class": "PipeTranslator"},
-            "drawer": {"class": drawer, "args": args},
-        }
-    }
-    path = tmp_path / f"{drawer}.yaml"
-    path.write_text(yaml.safe_dump(config))
-    pipeline = construct_image_to_image_pipeline_from_config(str(path))
-    pipeline.detector = OneBubble()
-    return (await pipeline([white(200, 300)]))[0]
-
-
 def dark_pixels(image: np.ndarray) -> int:
     return int((image.max(axis=2) < 100).sum())
-
-
-async def test_config_and_ui_choice_draws_the_translation_on_the_page(tmp_path: Path):
-    assert get_drawers() == [HorizontalDrawer, PolyglyphDrawer]
-    ui_values = {a.id: a.get()["default"] for a in PolyglyphDrawer.get_arguments()}
-
-    page = await translate_page(
-        tmp_path, "PolyglyphDrawer", {**ui_values, "font_files": FONT}
-    )
-
-    x1, y1, x2, y2 = BUBBLE
-    assert dark_pixels(page[y1:y2, x1:x2]) > 200
-    page[y1:y2, x1:x2] = 255
-    assert (page == 255).all()
-
-
-async def test_horizontal_config_works_after_changing_the_class_and_the_font(
-    tmp_path: Path,
-):
-    args = {
-        "max_font_size": 24,
-        "min_font_size": 8,
-        "line_spacing": 4,
-        "margin": 6,
-    }
-    old = await translate_page(
-        tmp_path, "HorizontalDrawer", {**args, "font_file": FONT}
-    )
-    new = await translate_page(
-        tmp_path, "PolyglyphDrawer", {**args, "font_files": FONT}
-    )
-
-    assert dark_pixels(old) > 200
-    assert dark_pixels(new) == pytest.approx(dark_pixels(old), rel=0.5)
 
 
 async def test_text_and_outline_have_the_detected_colors():
@@ -209,29 +140,6 @@ def test_removing_letters(text: str, letters: tuple[str, ...], expected: str):
     assert remove_letters(text, letters) == expected
 
 
-def test_without_polyglyph_the_other_drawer_still_works():
-    script = f"""
-import sys
-sys.modules["polyglyph"] = None
-import asyncio
-import numpy as np
-from comic_localizer.core.plugin import ColorDetectionResult, TranslatorResult
-from comic_localizer.drawing.get import get_drawers
-from comic_localizer.get import construct_plugin_by_name, get_all
-assert [d.__name__ for d in get_drawers()] == ["HorizontalDrawer"]
-assert "PolyglyphDrawer" not in get_all()
-drawer = construct_plugin_by_name("HorizontalDrawer", {{"font_file": {FONT!r}}})
-polygon = np.array([[0, 0], [199, 0], [199, 99], [0, 99]], np.int32)
-color = ColorDetectionResult(np.zeros(3, np.uint8), 1)
-[(_, mask)] = asyncio.run(drawer.draw([polygon], [TranslatorResult("Hello")], [color]))
-assert mask.any()
-"""
-    result = subprocess.run(
-        [sys.executable, "-c", script], capture_output=True, text=True, check=False
-    )
-    assert result.returncode == 0, result.stderr
-
-
 @pytest.mark.parametrize(
     "args",
     [
@@ -241,12 +149,12 @@ assert mask.any()
         {"margin": -1},
         {"outline_percent": -1},
         {"outline_percent": 101},
-        {"font_files": ""},
+        {"font_files": []},
     ],
 )
 def test_a_value_past_its_limit_is_refused(args: dict):
     with pytest.raises(ValueError):
-        construct_plugin_by_name("PolyglyphDrawer", {"font_files": FONT, **args})
+        PolyglyphDrawer(**{"font_files": [FONT], **args})
 
 
 async def test_no_texts_draws_nothing():

@@ -7,13 +7,9 @@ from huggingface_hub import snapshot_download
 from transformers import AutoTokenizer
 
 from comic_localizer.core.plugin import (
-    LanguageStringArgument,
-    PytorchDevicePluginArgument,
     Translator,
     TranslatorResult,
     OcrResult,
-    StringPluginArgument,
-    PluginArgument,
 )
 from comic_localizer.utils import (
     get_default_language,
@@ -85,32 +81,4 @@ class CTranslateTranslator(Translator):
 
         return [
             TranslatorResult(text, language=self.output_language) for text in results
-        ]
-
-    @staticmethod
-    def get_name() -> str:
-        return "CTranslate2"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-
-        return [
-            StringPluginArgument(
-                id="model_url",
-                name="Model",
-                description="The Hugging Face repo id (or local path) of a CTranslate2-converted translation model",
-                default="gaudi/opus-mt-ja-en-ctranslate2",
-            ),
-            LanguageStringArgument(
-                id="input_language",
-                name="Input Language",
-                description="The language to translate from",
-                default="ja",
-            ),
-            LanguageStringArgument(
-                id="output_language",
-                name="Output Language",
-                description="The language to translate to",
-            ),
-            PytorchDevicePluginArgument("device", "Device"),
         ]

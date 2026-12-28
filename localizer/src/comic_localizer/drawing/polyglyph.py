@@ -14,14 +14,8 @@ import polyglyph as pg
 from numpy.typing import NDArray
 
 from comic_localizer.core.plugin import (
-    BooleanPluginArgument,
     ColorDetectionResult,
     Drawer,
-    IntPluginArgument,
-    PluginArgument,
-    PluginSelectArgumentOption,
-    SelectPluginArgument,
-    StringPluginArgument,
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon, Vector3u8
@@ -43,7 +37,6 @@ logger = logging.getLogger(__name__)
 
 MAX_THREADS = 8
 HYPHEN = "-"
-FONT_SEPARATOR = ";"
 
 
 @dataclass(frozen=True)
@@ -200,112 +193,6 @@ class PolyglyphDrawer(Drawer):
                     translation.text,
                 )
         return [(text.picture, text.mask) for text in drawn]
-
-    @staticmethod
-    @override
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="font_files",
-                name="Font Files",
-                description=(
-                    f'The font files to draw with, with "{FONT_SEPARATOR}" between them. '
-                    "A letter that the first one lacks comes from the next one that has it"
-                ),
-                default="",
-                convert_fn=split_font_files,
-            ),
-            IntPluginArgument(
-                id="max_font_size",
-                name="Max Font Size",
-                description="The largest font size, in pixels",
-                default=30,
-            ),
-            IntPluginArgument(
-                id="min_font_size",
-                name="Min Font Size",
-                description="The smallest font size, in pixels",
-                default=5,
-            ),
-            IntPluginArgument(
-                id="line_spacing",
-                name="Line Spacing",
-                description="Space between lines, in pixels",
-                default=2,
-            ),
-            IntPluginArgument(
-                id="margin",
-                name="Margin",
-                description="Space between the text and the edge of the bubble, in pixels",
-                default=3,
-            ),
-            IntPluginArgument(
-                id="outline_percent",
-                name="Outline",
-                description="Outline width on each side of a letter, in percent of the font size",
-                default=5,
-            ),
-            SelectPluginArgument(
-                id="orientation",
-                name="Orientation",
-                description=(
-                    "Rows or columns. Automatic uses columns for Japanese and Chinese "
-                    "in bubbles with a height of at least 85% of the width"
-                ),
-                options=[
-                    PluginSelectArgumentOption(
-                        "Automatic", Orientation.AUTOMATIC.value
-                    ),
-                    PluginSelectArgumentOption("Rows", Orientation.ROWS.value),
-                    PluginSelectArgumentOption("Columns", Orientation.COLUMNS.value),
-                ],
-                default=Orientation.AUTOMATIC.value,
-            ),
-            SelectPluginArgument(
-                id="direction",
-                name="Direction",
-                description=(
-                    "The side where reading starts. Automatic follows the language. "
-                    "Columns cannot go from left to right"
-                ),
-                options=[
-                    PluginSelectArgumentOption("Automatic", Direction.AUTOMATIC.value),
-                    PluginSelectArgumentOption(
-                        "Left to right", Direction.LEFT_TO_RIGHT.value
-                    ),
-                    PluginSelectArgumentOption(
-                        "Right to left", Direction.RIGHT_TO_LEFT.value
-                    ),
-                ],
-                default=Direction.AUTOMATIC.value,
-            ),
-            BooleanPluginArgument(
-                id="hyphenate",
-                name="Hyphenate",
-                description=(
-                    "Split long words by the rules of the target language, "
-                    "or by English rules if it has none"
-                ),
-                default=True,
-            ),
-        ]
-
-    @staticmethod
-    @override
-    def get_name() -> str:
-        return "Polyglyph"
-
-
-def split_font_files(font_files: object) -> list[str]:
-    if font_files is None:
-        return []
-    if not isinstance(font_files, str):
-        raise ValueError(
-            f'font_files has to be one text, with "{FONT_SEPARATOR}" between the files'
-        )
-    if not font_files.strip():
-        return []
-    return [file.strip() for file in font_files.split(FONT_SEPARATOR)]
 
 
 def _load_fonts(font_files: list[str] | None) -> pg.FontPack:

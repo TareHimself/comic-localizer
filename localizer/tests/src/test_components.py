@@ -112,8 +112,8 @@ def test_opencv_cleaner_clean_frame_preserves_shape_and_dtype():
 
 
 @pytest.mark.asyncio
-async def test_opencv_cleaner_async_clean_get_name_and_is_valid():
-    """OpenCV cleaner async path and metadata methods should return expected values."""
+async def test_opencv_cleaner_async_clean():
+    """OpenCV cleaner async path should return one frame of the same size."""
     cleaner = OpenCvCleaner(radius=1, mask_after_inpaint=False)
     frame = np.zeros((5, 5, 3), dtype=np.uint8)
     mask = np.zeros((5, 5), dtype=np.uint8)
@@ -122,7 +122,6 @@ async def test_opencv_cleaner_async_clean_get_name_and_is_valid():
 
     assert len(out) == 1
     assert out[0].shape == frame.shape
-    assert OpenCvCleaner.is_valid() is True
 
 
 def test_horizontal_drawer_requires_a_font_file():

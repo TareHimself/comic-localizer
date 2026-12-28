@@ -129,18 +129,18 @@ name = "cli"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "comic-localizer" },
+    { name = "comic-localizer-config" },
 ]
 
 [package.optional-dependencies]
 polyglyph = [
-    { name = "comic-localizer", extra = ["polyglyph"] },
+    { name = "comic-localizer-config", extra = ["polyglyph"] },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "comic-localizer", editable = "../localizer" },
-    { name = "comic-localizer", extras = ["polyglyph"], marker = "extra == 'polyglyph'", editable = "../localizer" },
+    { name = "comic-localizer-config", editable = "../config" },
+    { name = "comic-localizer-config", extras = ["polyglyph"], marker = "extra == 'polyglyph'", editable = "../config" },
 ]
 provides-extras = ["polyglyph"]
 
@@ -194,7 +194,6 @@ dependencies = [
     { name = "protobuf" },
     { name = "pydantic" },
     { name = "pyphen" },
-    { name = "pyyaml" },
     { name = "rectpack" },
     { name = "sacremoses" },
     { name = "sentencepiece" },
@@ -236,12 +235,33 @@ requires-dist = [
     { name = "protobuf", specifier = ">=6.33.1" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyphen", specifier = ">=0.17.2" },
-    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "rectpack", specifier = ">=0.2.2" },
     { name = "sacremoses", specifier = ">=0.1.1" },
     { name = "sentencepiece", specifier = ">=0.2.1" },
     { name = "transformers", specifier = ">=4.57.3" },
     { name = "unidic-lite", specifier = ">=1.0.8" },
+]
+provides-extras = ["polyglyph"]
+
+[[package]]
+name = "comic-localizer-config"
+version = "0.1.0"
+source = { editable = "../config" }
+dependencies = [
+    { name = "comic-localizer" },
+    { name = "pyyaml" },
+]
+
+[package.optional-dependencies]
+polyglyph = [
+    { name = "comic-localizer", extra = ["polyglyph"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "comic-localizer", editable = "../localizer" },
+    { name = "comic-localizer", extras = ["polyglyph"], marker = "extra == 'polyglyph'", editable = "../localizer" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
 ]
 provides-extras = ["polyglyph"]
 

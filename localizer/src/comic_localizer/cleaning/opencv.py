@@ -1,10 +1,7 @@
 from comic_localizer.core.plugin import (
     Cleaner,
-    PluginArgument,
     SegmentationResult,
     DetectionResult,
-    IntPluginArgument,
-    BooleanPluginArgument,
 )
 import numpy as np
 import cv2
@@ -43,20 +40,3 @@ class OpenCvCleaner(Cleaner):
                 for frame, mask in zip(frames, masks)
             ]
         )
-
-    @staticmethod
-    def get_name() -> str:
-        return "OpenCV"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            IntPluginArgument("radius", "Radius", "Inpainting radius", 1),
-            BooleanPluginArgument(
-                "mask_after_inpaint", "Mask After Inpaint", "", False
-            ),
-        ]
-
-    @staticmethod
-    def is_valid() -> bool:
-        return True

@@ -8,10 +8,6 @@ from pydantic import BaseModel
 from comic_localizer.core.plugin import (
     OCR,
     OcrResult,
-    PluginArgument,
-    SelectPluginArgument,
-    PluginSelectArgumentOption,
-    StringPluginArgument,
 )
 from more_itertools import chunked
 
@@ -128,24 +124,3 @@ Keep text concise.
                 f"batch size was {len(batch)} but result size is {len(results)}"
             )
         return results
-
-    @staticmethod
-    def get_name() -> str:
-        return "Open AI"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="api_key", name="API Key", description="Your api Key"
-            ),
-            SelectPluginArgument(
-                id="model",
-                name="Model",
-                description="The model to use",
-                options=[
-                    PluginSelectArgumentOption(a[0], a[1]) for a in OpenAiOCR.MODELS
-                ],
-                default=OpenAiOCR.MODELS[0][1],
-            ),
-        ]

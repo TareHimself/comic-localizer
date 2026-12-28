@@ -6,9 +6,17 @@
       "mayImport": []
     },
     {
+      "path": "config",
+      "holds": "the registry: builds pipelines from YAML and describes the options of every plugin",
+      "mayImport": [
+        "localizer"
+      ]
+    },
+    {
       "path": "cli",
       "holds": "command line app",
       "mayImport": [
+        "config",
         "localizer"
       ]
     },
@@ -16,6 +24,7 @@
       "path": "ui",
       "holds": "Gradio app",
       "mayImport": [
+        "config",
         "localizer"
       ]
     },

@@ -75,6 +75,25 @@ def describe_size(shape: tuple[int, ...]) -> str:
     return "x".join(str(size) for size in (width, height, *channels))
 
 
+STAGES: dict[str, type] = {
+    "detector": Detector,
+    "segmenter": Segmenter,
+    "translator": Translator,
+    "cleaner": Cleaner,
+    "drawer": Drawer,
+    "ocr": OCR,
+    "color_detector": ColorDetector,
+}
+
+
+def check_stage(stage: str, plugin: object) -> None:
+    base = STAGES[stage]
+    if not isinstance(plugin, base):
+        raise TypeError(
+            f"{stage} has to be a {base.__name__}, not {type(plugin).__name__}"
+        )
+
+
 class ImageToImagePipeline(Pipeline):
     def __init__(
         self,
@@ -94,6 +113,8 @@ class ImageToImagePipeline(Pipeline):
         self.drawer = drawer
         self.ocr = ocr
         self.color_detector = color_detector
+        for stage in STAGES:
+            check_stage(stage, getattr(self, stage))
 
     def make_mask(self, frame: np.ndarray, segments: list[SegmentationResult]):
         h, w = frame.shape[:2]

@@ -8,10 +8,6 @@ from pydantic import BaseModel
 from comic_localizer.core.plugin import (
     ColorDetector,
     ColorDetectionResult,
-    PluginArgument,
-    SelectPluginArgument,
-    PluginSelectArgumentOption,
-    StringPluginArgument,
 )
 
 
@@ -120,25 +116,3 @@ IMPORTANT:
             )
 
         return results
-
-    @staticmethod
-    def get_name() -> str:
-        return "Open AI"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="api_key", name="API Key", description="Your api Key"
-            ),
-            SelectPluginArgument(
-                id="model",
-                name="Model",
-                description="The model to use",
-                options=[
-                    PluginSelectArgumentOption(a[0], a[1])
-                    for a in OpenAiColorDetector.MODELS
-                ],
-                default=OpenAiColorDetector.MODELS[0][1],
-            ),
-        ]

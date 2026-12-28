@@ -1,14 +1,9 @@
 import asyncio
 import openai
 from comic_localizer.core.plugin import (
-    LanguageStringArgument,
     Translator,
     TranslatorResult,
     OcrResult,
-    SelectPluginArgument,
-    PluginSelectArgumentOption,
-    StringPluginArgument,
-    PluginArgument,
 )
 from pydantic import BaseModel
 
@@ -112,30 +107,3 @@ IMPORTANT:
                 f"batch size was {len(batch)} but result size is {len(results)}"
             )
         return results
-
-    @staticmethod
-    def get_name() -> str:
-        return "Open AI"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="api_key", name="API Key", description="Your api Key"
-            ),
-            LanguageStringArgument(
-                id="language",
-                name="Target Language",
-                description="The language to translate to",
-            ),
-            SelectPluginArgument(
-                id="model",
-                name="Model",
-                description="The model to use",
-                options=[
-                    PluginSelectArgumentOption(a[0], a[1])
-                    for a in OpenAiTranslator.MODELS
-                ],
-                default=OpenAiTranslator.MODELS[0][1],
-            ),
-        ]

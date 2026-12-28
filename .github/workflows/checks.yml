@@ -55,6 +55,36 @@ jobs:
         working-directory: localizer
         run: uv run --locked --project tests pytest tests
 
+      - name: config build
+        if: ${{ !cancelled() }}
+        working-directory: config
+        run: uv build --wheel
+
+      - name: config types
+        if: ${{ !cancelled() }}
+        working-directory: config
+        run: uv run --locked --project ../localizer/tests basedpyright
+
+      - name: config lint
+        if: ${{ !cancelled() }}
+        working-directory: config
+        run: uv run --locked --project ../localizer/tests ruff check . && uv run --locked --project ../localizer/tests ruff format --check .
+
+      - name: config unused
+        if: ${{ !cancelled() }}
+        working-directory: config
+        run: uv run --locked --project ../localizer/tests vulture --config vulture.toml && uv run --locked --project ../localizer/tests deptry .
+
+      - name: config size
+        if: ${{ !cancelled() }}
+        working-directory: config
+        run: uv run --locked --project ../localizer/tests ruff check --select C901,PLR0915 .
+
+      - name: config test
+        if: ${{ !cancelled() }}
+        working-directory: config
+        run: uv run --locked --project ../localizer/tests pytest tests
+
       - name: cli types
         if: ${{ !cancelled() }}
         working-directory: cli

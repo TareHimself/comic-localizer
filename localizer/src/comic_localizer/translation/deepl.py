@@ -1,11 +1,8 @@
 import asyncio
 from comic_localizer.core.plugin import (
-    LanguageStringArgument,
     Translator,
     OcrResult,
     TranslatorResult,
-    PluginArgument,
-    StringPluginArgument,
 )
 import deepl
 
@@ -45,20 +42,3 @@ class DeepLTranslator(Translator):
 
     async def translate(self, batch: list[OcrResult]):
         return await asyncio.to_thread(self.do_api, batch)
-
-    @staticmethod
-    def get_name() -> str:
-        return "DeepL"
-
-    @staticmethod
-    def get_arguments() -> list[PluginArgument]:
-        return [
-            StringPluginArgument(
-                id="auth_key", name="Auth Token", description="DeepL Api Auth Key"
-            ),
-            LanguageStringArgument(
-                id="language",
-                name="Target Language",
-                description="The language to translate to (confirm support here https://developers.deepl.com/docs/getting-started/supported-languages)",
-            ),
-        ]

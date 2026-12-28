@@ -2,7 +2,7 @@ import argparse
 import asyncio
 import os
 import cv2
-from comic_localizer.get import construct_image_to_image_pipeline_from_config
+from comic_localizer_config import ConfigError, default_registry, load_pipeline
 
 
 class SmartFormatter(argparse.HelpFormatter):
@@ -73,9 +73,10 @@ async def main():
 
     os.makedirs(output_dir, exist_ok=True)
 
-    pipeline = construct_image_to_image_pipeline_from_config(
-        config_path=config_file_path
-    )
+    try:
+        pipeline = load_pipeline(config_file_path, default_registry())
+    except ConfigError as error:
+        parser.exit(1, f"{error}\n")
 
     for batch_start in range(0, len(files), batch_size):
         print(f"Processing batch [{batch_start} : {batch_start + batch_size}]")

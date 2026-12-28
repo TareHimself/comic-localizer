@@ -1,9 +1,8 @@
 """Gradio front-end for the comic-localizer pipeline.
 
-Replaces the blacksheep server + React app. Every plugin's options are rendered
-from its ``get_arguments()``, so new plugins need no UI work. Config load / save
-round-trips the same ``pipeline:`` YAML that
-``construct_image_to_image_pipeline_from_config`` reads.
+Every plugin in the registry is rendered from its options, so new plugins need no UI
+work. Config load / save round-trips the same ``pipeline:`` YAML that ``load_pipeline``
+reads.
 
     uv run python gradio_app.py        (from ui/)
 """
@@ -16,58 +15,54 @@ import numpy as np
 import yaml
 from dotenv import load_dotenv
 
-from comic_localizer.core.plugin import PluginArgumentType as AT
-from comic_localizer.cleaning.get import get_cleaners
-from comic_localizer.detection.get import get_detectors
-from comic_localizer.drawing.get import get_drawers
-from comic_localizer.get import construct_plugin_by_name
-from comic_localizer.ocr.get import get_ocrs
-from comic_localizer.pipelines.image_to_image import ImageToImagePipeline
-from comic_localizer.segmentation.get import get_segmenters
-from comic_localizer.translation.get import get_translators
+from comic_localizer.pipelines.image_to_image import STAGES, ImageToImagePipeline
+from comic_localizer_config import (
+    Choice,
+    ConfigError,
+    Entry,
+    Integer,
+    Option,
+    Toggle,
+    default_registry,
+    read_stages,
+)
 
 load_dotenv()
 
 CLEAN_STAGES = ["detector", "segmenter", "cleaner"]
 TRANSLATE_STAGES = CLEAN_STAGES + ["ocr", "translator", "drawer"]
-GETTERS = {
-    "detector": get_detectors,
-    "segmenter": get_segmenters,
-    "cleaner": get_cleaners,
-    "ocr": get_ocrs,
-    "translator": get_translators,
-    "drawer": get_drawers,
+REGISTRY = default_registry()
+# {stage: {name: entry}}
+PLUGINS = {
+    s: {e.name: e for e in REGISTRY.subclasses_of(STAGES[s])} for s in TRANSLATE_STAGES
 }
-# {stage: {class_name: cls}}
-PLUGINS = {s: {c.__name__: c for c in g()} for s, g in GETTERS.items()}
-
-
-def _defaults(cls) -> dict:
-    return {a.get()["id"]: a.get()["default"] for a in cls.get_arguments()}
 
 
 def _default_config() -> dict:
     out = {}
-    for stage in GETTERS:
-        name = next(iter(PLUGINS[stage]))
-        out[stage] = {"class": name, "args": _defaults(PLUGINS[stage][name])}
+    for stage, entries in PLUGINS.items():
+        entry = next(iter(entries.values()))
+        out[stage] = {"class": entry.name, "args": entry.form_values({})}
     return out
 
 
 def _choices(stage: str):
-    return [(cls.get_name(), name) for name, cls in PLUGINS[stage].items()]
+    return [(entry.label, name) for name, entry in PLUGINS[stage].items()]
 
 
-def _arg_component(meta: dict, value):
-    kind, name, info = meta["type"], meta["name"], meta["description"] or None
-    if kind == AT.SELECT:
-        opts = [(o["name"], o["value"]) for o in meta["options"]]
-        return gr.Dropdown(opts, value=value, label=name, info=info, interactive=True)
-    if kind == AT.INT:
-        return gr.Number(value=value, precision=0, label=name, info=info, interactive=True)
-    if kind == AT.BOOLEAN:
-        return gr.Checkbox(value=bool(value), label=name, info=info, interactive=True)
-    return gr.Textbox(value=value, label=name, info=info, interactive=True)
+def _option_component(option: Option, value):
+    shared = {
+        "label": option.label,
+        "info": option.description or None,
+        "interactive": True,
+    }
+    if isinstance(option, Choice):
+        return gr.Dropdown(list(option.choices), value=value, **shared)
+    if isinstance(option, Integer):
+        return gr.Number(value=value, precision=0, **shared)
+    if isinstance(option, Toggle):
+        return gr.Checkbox(value=bool(value), **shared)
+    return gr.Textbox(value=value, **shared)
 
 
 def _assemble(selected: dict, flat: list[tuple[str, str]], values: tuple) -> dict:
@@ -84,10 +79,7 @@ async def _run(operation, image, config: dict):
     if image is None:
         raise gr.Error("Upload an image first.")
     stages = CLEAN_STAGES if operation == "Clean" else TRANSLATE_STAGES
-    kwargs = {
-        s: construct_plugin_by_name(config[s]["class"], config[s].get("args") or {})
-        for s in stages
-    }
+    kwargs = {s: REGISTRY.build(config[s]) for s in stages}
     out = await ImageToImagePipeline(**kwargs)([np.ascontiguousarray(image)])
     return (image, out[0])
 
@@ -105,24 +97,26 @@ def _to_yaml(config: dict, operation) -> str:
 
 
 def _from_yaml(file, config: dict):
-    with open(file, encoding="utf-8") as fh:
-        loaded = (yaml.safe_load(fh) or {}).get("pipeline", {})
-    config = {s: dict(v) for s, v in config.items()}
-    for stage, data in loaded.items():
-        cls_name = (data or {}).get("class")
-        if stage not in PLUGINS or cls_name in (None, "Default"):
-            continue
-        if cls_name not in PLUGINS[stage]:
-            raise gr.Error(
-                f"There is no {stage} named {cls_name}. "
-                f"Use one of: {', '.join(PLUGINS[stage])}"
-            )
-        cls = PLUGINS[stage][cls_name]
-        config[stage] = {
-            "class": cls_name,
-            "args": {**_defaults(cls), **(data.get("args") or {})},
+    try:
+        loaded = {
+            stage: _shown_spec(stage, spec)
+            for stage, spec in read_stages(file).items()
+            if stage in PLUGINS
         }
-    return [config, *[gr.update(value=config[s]["class"]) for s in GETTERS]]
+    except ConfigError as error:
+        raise gr.Error(str(error)) from error
+    config = {**config, **loaded}
+    return [config, *[gr.update(value=config[s]["class"]) for s in PLUGINS]]
+
+
+def _shown_spec(stage: str, spec: dict) -> dict:
+    name = spec["class"]
+    if name not in PLUGINS[stage]:
+        raise ConfigError(
+            f"There is no {stage} named {name}. Use one of: {', '.join(PLUGINS[stage])}"
+        )
+    values = PLUGINS[stage][name].form_values(spec.get("args") or {})
+    return {"class": name, "args": values}
 
 
 def build() -> gr.Blocks:
@@ -148,7 +142,7 @@ def build() -> gr.Blocks:
                 s: gr.Dropdown(
                     _choices(s), value=next(iter(PLUGINS[s])), label=s.capitalize()
                 )
-                for s in GETTERS
+                for s in PLUGINS
             }
 
             # Everything below is built inside the render so its event listeners
@@ -156,7 +150,7 @@ def build() -> gr.Blocks:
             @gr.render(inputs=[*dropdowns.values(), operation, config])
             def _render(*vals):
                 *picks, operation_val, cfg = vals
-                selected = dict(zip(GETTERS, picks))
+                selected = dict(zip(PLUGINS, picks))
                 stages = (
                     CLEAN_STAGES if operation_val == "Clean" else TRANSLATE_STAGES
                 )
@@ -172,24 +166,20 @@ def build() -> gr.Blocks:
                 comps: list = []
                 for stage in stages:
                     name = selected[stage]
-                    cls = PLUGINS[stage][name]
+                    entry: Entry = PLUGINS[stage][name]
                     seed = (
                         cfg[stage]["args"]
                         if cfg[stage]["class"] == name
-                        else _defaults(cls)
+                        else entry.form_values({})
                     )
-                    args = cls.get_arguments()
-                    if not args:
+                    if not entry.options:
                         continue
                     with gr.Accordion(
-                        f"{stage.capitalize()} · {cls.get_name()}", open=True
+                        f"{stage.capitalize()} · {entry.label}", open=True
                     ):
-                        for arg in args:
-                            m = arg.get()
-                            comps.append(
-                                _arg_component(m, seed.get(m["id"], m["default"]))
-                            )
-                            flat.append((stage, m["id"]))
+                        for option in entry.options:
+                            comps.append(_option_component(option, seed[option.name]))
+                            flat.append((stage, option.name))
 
                 async def _do_run(image, op, *values, sel=selected, fl=flat):
                     return await _run(op, image, _assemble(sel, fl, values))

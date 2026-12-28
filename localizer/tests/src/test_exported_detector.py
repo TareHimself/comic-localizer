@@ -1,33 +1,27 @@
-"""The detector as a config file sets it up, with a real file made by torch.export."""
+"""The detector with a real file made by torch.export."""
 
+import inspect
 import random
 import re
-import runpy
 import subprocess
 import sys
 import tomllib
 import zipfile
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
 import torch
-import yaml
 from comic_localizer.core.constants import DetectionType
-from comic_localizer.core.plugin import construct_plugin
 from comic_localizer.detection.exported import ExportedDetector
-from comic_localizer.detection.get import get_detectors
 from comic_localizer.detection.model_file import ModelFileError, load_detection_model
-from comic_localizer.get import construct_image_to_image_pipeline_from_config
-from comic_localizer.segmentation.get import get_segmenters
-from comic_localizer.segmentation.text_mask import TextMaskSegmenter
 from painted_model import BLUE, GREEN, RED, Box, Paint, painted_page, save_model
 from torch._export.serde.schema import SCHEMA_VERSION
 from torch._export.serde.serialize import serialize
 
 ROOT = Path(__file__).parents[3]
 IN_BUBBLE, FREE = DetectionType.TextInBubble, DetectionType.TextOnPage
+CPU = torch.device("cpu")
 BUBBLE, TEXT = Paint(RED, "bubble"), Paint(GREEN, "text")
 
 
@@ -35,8 +29,7 @@ BUBBLE, TEXT = Paint(RED, "bubble"), Paint(GREEN, "text")
 def detector_with(tmp_path):
     def build(paints: list[Paint], classes=None, smallest=1, **settings):
         path = save_model(tmp_path / "model.pt2", paints, classes, smallest)
-        arguments = {"model_path": str(path), "device": "cpu", **settings}
-        return construct_plugin(ExportedDetector, arguments)
+        return ExportedDetector(str(path), CPU, **settings)
 
     return build
 
@@ -56,7 +49,7 @@ def assert_near(boxes: list[Box], expected: list[Box], pixels: float) -> None:
 )
 async def test_boxes_are_in_pixels_of_the_page(detector_with, width, height):
     box = (width // 4, height // 3, width // 2, height * 2 // 3)
-    detector = detector_with([BUBBLE], split_long_pages="false")
+    detector = detector_with([BUBBLE], split_long_pages=False)
 
     [(kind, found)] = await found_on(
         detector, painted_page(width, height, [(RED, box)])
@@ -92,12 +85,12 @@ async def test_classes_come_from_the_file(detector_with):
     for names in (["text_bubble", "text_free"], ["Bubble", "Text"]):
         paints = [Paint(RED, names[0]), Paint(GREEN, names[1])]
         for order in (names, names[::-1]):
-            detector = detector_with(paints, order, skip_free_text="false")
+            detector = detector_with(paints, order, skip_free_text=False)
             assert set(await found_on(detector, page)) == expected
 
     paints = [Paint(RED, "speech"), Paint(GREEN, "SFX"), Paint(BLUE, "face")]
-    settings = {"skip_free_text": "false"}
-    mapping = "speech=bubble, sfx=free, face=ignore"
+    settings = {"skip_free_text": False}
+    mapping = {"speech": IN_BUBBLE, "sfx": FREE, "face": None}
     detector = detector_with(paints, **settings, label_mapping=mapping)
     assert set(await found_on(detector, page)) == expected
 
@@ -108,12 +101,8 @@ async def test_classes_come_from_the_file(detector_with):
 @pytest.mark.parametrize(
     ("mapping", "problem"),
     [
-        ("speech=bubble", "No label mapping for: sfx"),
-        ("speech=bubble, sfx=free, face=ignore", "do not exist: face"),
-        ("speech=balloon, sfx=free", "speech=balloon"),
-        ("speech, sfx=free", '"speech" is not name=target'),
-        ("speech=bubble, sfx=free,", '"" is not name=target'),
-        ("speech=bubble, Speech=free, sfx=free", '"speech" twice'),
+        ({"speech": IN_BUBBLE}, "No label mapping for: sfx"),
+        ({"speech": IN_BUBBLE, "sfx": FREE, "face": None}, "do not exist: face"),
     ],
 )
 def test_a_wrong_mapping_stops_the_detector(detector_with, mapping, problem):
@@ -137,8 +126,8 @@ async def test_free_text(detector_with):
         # Nothing is painted over the bubble's edge, so its box stays whole
         areas = [(RED, bubble), (GREEN, text), (RED, (298, 100, 300, 300))]
         page = painted_page(640, 640, areas)
-        skipping = detector_with([BUBBLE, TEXT], label_mapping=None)
-        keeping = detector_with([BUBBLE, TEXT], skip_free_text="false")
+        skipping = detector_with([BUBBLE, TEXT], label_mapping={})
+        keeping = detector_with([BUBBLE, TEXT], skip_free_text=False)
 
         assert await found_on(skipping, page) == [(IN_BUBBLE, bubble)]
         is_kept = place in ("less than half inside", "far away")
@@ -261,56 +250,18 @@ def test_a_model_of_another_form_stops_the_detector(
     torch.export.save(program, path, extra_files={"detector.json": description})
 
     with pytest.raises(ValueError) as error:
-        construct_plugin(ExportedDetector, {"model_path": str(path), "device": "cpu"})
+        ExportedDetector(str(path), CPU)
 
     assert str(path) in str(error.value)
     assert problem in str(error.value)
 
 
-class _ShownError(Exception):
-    pass
-
-
-@pytest.fixture
-def ui(monkeypatch):
-    """The app with a stand-in for Gradio, which the test project does not install"""
-    gradio = MagicMock(Error=_ShownError)
-    monkeypatch.setitem(sys.modules, "gradio", gradio)
-    monkeypatch.setitem(sys.modules, "dotenv", MagicMock())
-    return gradio, runpy.run_path(str(ROOT / "ui/gradio_app.py"), run_name="__main__")
-
-
-@pytest.mark.parametrize("stage", ["detector", "segmenter", "cleaner", "ocr", "drawer"])
-def test_the_ui_shows_what_is_wrong(ui, tmp_path, stage):
-    gradio, app = ui
-    launch = gradio.Blocks.return_value.__enter__.return_value.launch
-    config = tmp_path / "config.yaml"
-    config.write_text(yaml.safe_dump({"pipeline": {stage: {"class": "YoloPlugin"}}}))
-
-    with pytest.raises(_ShownError, match=f"no {stage} named YoloPlugin"):
-        app["_from_yaml"](config, app["_default_config"]())
-    assert launch.call_args.kwargs["show_error"] is True
-
-
-@pytest.mark.parametrize("skipped", [None, {}, {"class": "Default"}])
-def test_the_ui_loads_a_config_with_a_stage_left_out(ui, tmp_path, skipped):
-    _, app = ui
-    config = tmp_path / "config.yaml"
-    cleaner = {"class": "OpenCvCleaner"}
-    stages = {"drawer": skipped, "color_detector": skipped, "cleaner": cleaner}
-    config.write_text(yaml.safe_dump({"pipeline": stages}))
-    before = app["_default_config"]()
-
-    [after, *_] = app["_from_yaml"](config, before)
-
-    assert after["cleaner"]["class"] == "OpenCvCleaner"
-    assert after["drawer"] == before["drawer"]
-
-
 async def test_classes_with_one_meaning_give_one_box(detector_with):
     box = (100, 100, 300, 300)
     paints = [Paint(RED, "speech", (0.8,)), Paint(RED, "thought", (0.9,))]
-    detector = detector_with(paints, label_mapping="speech=bubble, thought=bubble")
+    detector = detector_with(
+        paints, label_mapping={"speech": IN_BUBBLE, "thought": IN_BUBBLE}
+    )
 
     assert await found_on(detector, painted_page(640, 640, [(RED, box)])) == [
         (IN_BUBBLE, box)
@@ -328,14 +279,14 @@ async def test_confidence(detector_with):
 
     for settings, count in (
         ({}, 1),
-        ({"confidence": "60"}, 2),
+        ({"confidence": 60}, 2),
         ({"confidence": 1}, 3),
         ({"confidence": 100}, 0),
     ):
         found = await found_on(detector_with(paints, **settings), page)
         assert [box for _, box in found] == boxes[:count]
 
-    for wrong in (0, 101, "-5"):
+    for wrong in (0, 101, -5):
         with pytest.raises(ValueError, match="confidence must be from 1 to 100"):
             detector_with(paints, confidence=wrong)
 
@@ -348,29 +299,25 @@ async def test_long_strips(detector_with):
 
     for settings, is_found in (
         ({}, True),
-        ({"split_long_pages": "true"}, True),
-        ({"split_long_pages": "false"}, False),
-        ({"page_budget": "100"}, True),
+        ({"split_long_pages": True}, True),
+        ({"split_long_pages": False}, False),
+        ({"page_budget": 100}, True),
         ({"page_budget": 43}, False),
     ):
-        detector = detector_with(
-            paints, smallest=50, skip_free_text="false", **settings
-        )
+        detector = detector_with(paints, smallest=50, skip_free_text=False, **settings)
         found = await found_on(detector, page)
         assert [kind for kind, _ in found] == [IN_BUBBLE] * is_found, settings
         for _, box in found:
             assert_near([box], [bubble], 4)
 
     with pytest.raises(ValueError, match="page_budget must be at most 640"):
-        detector_with(paints, page_budget="641")
+        detector_with(paints, page_budget=641)
 
 
 def test_a_wrong_file_stops_the_detector(tmp_path):
     def message(path: Path) -> str:
         with pytest.raises(ValueError) as error:
-            construct_plugin(
-                ExportedDetector, {"model_path": str(path), "device": "cpu"}
-            )
+            ExportedDetector(str(path), CPU)
         assert str(path) in str(error.value)
         return str(error.value)
 
@@ -410,45 +357,6 @@ def test_a_wrong_file_stops_the_detector(tmp_path):
     assert "does not take 1 pictures of 320 x 320" in message(path)
 
 
-def test_the_plugins_that_are_offered():
-    assert list(get_detectors()) == [ExportedDetector]
-    assert list(get_segmenters()) == [TextMaskSegmenter]
-    app = (ROOT / "ui/gradio_app.py").read_text(encoding="utf-8")
-    assert '"detector": get_detectors' in app
-    assert '"segmenter": get_segmenters' in app
-
-
-def test_example_config_of_the_cli(tmp_path, monkeypatch):
-    config = yaml.safe_load((ROOT / "cli/example_config.yaml").read_text("utf-8"))
-    stages = config["pipeline"]
-    assert stages["detector"]["class"] == "ExportedDetector"
-    assert stages["segmenter"]["class"] == "TextMaskSegmenter"
-
-    stages["detector"]["args"]["model_path"] = str(
-        save_model(tmp_path / "model.pt2", [BUBBLE, TEXT])
-    )
-    stages["drawer"]["args"]["font_file"] = str(ROOT / "fonts/reiko.ttf")
-    for stage in stages.values():
-        if stage.get("args") and "device" in stage["args"]:
-            stage["args"]["device"] = "cpu"
-    for plugin in (
-        "segmentation.text_mask.TextMaskSegmenter",
-        "ocr.manga_ocr.MangaOCR",
-    ):
-        monkeypatch.setattr(f"comic_localizer.{plugin}.__init__", accept_settings)
-    path = tmp_path / "config.yaml"
-    path.write_text(yaml.safe_dump(config))
-
-    pipeline = construct_image_to_image_pipeline_from_config(str(path))
-
-    assert isinstance(pipeline.detector, ExportedDetector)
-    assert isinstance(pipeline.segmenter, TextMaskSegmenter)
-
-
-def accept_settings(_plugin, **_settings) -> None:
-    """These plugins download their models"""
-
-
 def test_nothing_needs_ultralytics():
     for folder in ("localizer", "localizer/tests", "cli", "ui"):
         lock = tomllib.loads((ROOT / folder / "uv.lock").read_text(encoding="utf-8"))
@@ -456,9 +364,7 @@ def test_nothing_needs_ultralytics():
         assert "comic-localizer" in names
         assert not {"ultralytics", "ultralytics-thop", "opencv-python"} & names
 
-    without = (
-        "import sys; sys.modules['ultralytics'] = None; import comic_localizer.get"
-    )
+    without = "import sys; sys.modules['ultralytics'] = None; import comic_localizer.detection.exported"
     subprocess.run([sys.executable, "-c", without], check=True)
     subprocess.run(
         [sys.executable, str(ROOT / "cli/main.py"), "--help"],
@@ -481,7 +387,7 @@ def test_documents_describe_the_file():
         "114",
     ):
         assert word in section
-    arguments = {argument.id for argument in ExportedDetector.get_arguments()}
+    arguments = inspect.signature(ExportedDetector).parameters.keys()
     for argument in arguments - {"device"}:
         assert f"`{argument}`" in architecture
 
@@ -502,4 +408,4 @@ def test_example_export_in_the_architecture_document(tmp_path, monkeypatch):
 
     exec(example, {"model": Answers()})
 
-    construct_plugin(ExportedDetector, {"model_path": "model.pt2", "device": "cpu"})
+    ExportedDetector("model.pt2", CPU)

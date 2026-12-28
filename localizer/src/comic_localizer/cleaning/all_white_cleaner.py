@@ -31,7 +31,3 @@ class AllWhiteCleaner(Cleaner):
                 for frame, mask in zip(frames, masks)
             ]
         )
-
-    @staticmethod
-    def get_name() -> str:
-        return "Fill White"

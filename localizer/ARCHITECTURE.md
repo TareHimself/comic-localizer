@@ -1,7 +1,7 @@
 # Translator Architecture
 
 This document describes the architecture of `localizer/src/comic_localizer`: a
-plugin-based, config-driven pipeline for detecting, cleaning, translating, and
+plugin-based pipeline for detecting, cleaning, translating, and
 redrawing text in manga/comic images.
 
 ## High-level design
@@ -18,14 +18,13 @@ instances together:
   an `ImageToImagePipeline` in batches, and writes a translated `.cbz` back out.
 
 Pipelines are assembled either directly in code (see `src/main.py`) or from a
-YAML config file via `construct_image_to_image_pipeline_from_config` in
-`get.py`.
+YAML file with the [config package](#the-two-packages).
 
 ## Package layout
 
 ```
 src/comic_localizer/
-├── core/            # Plugin base classes, argument/config system, shared types
+├── core/            # Interfaces of the stages, shared types
 ├── detection/        # Detector plugins (find text bubble/free-text boxes)
 ├── segmentation/      # Segmenter plugins (precise per-glyph polygons)
 ├── cleaning/         # Cleaner plugins (remove/inpaint original text)
@@ -34,28 +33,16 @@ src/comic_localizer/
 ├── translation/       # Translator plugins (translate OCR text)
 ├── drawing/          # Drawer plugins (render translated text back into the image)
 ├── pipelines/        # ImageToImagePipeline and CbzPipeline (orchestration)
-├── utils.py          # Shared helpers (color conversion, text layout, language codes, ...)
-└── get.py            # Plugin registry + YAML config loader
+└── utils.py          # Shared helpers (color conversion, text layout, language codes, ...)
 ```
 
-Each of the eight plugin-category folders (`detection`, `segmentation`,
-`cleaning`, `color_detection`, `ocr`, `translation`, `drawing`) follows the same
-pattern: a `get.py` that lists its concrete, `is_valid()`-passing
-implementations, plus one file per implementation.
+The seven plugin folders (`detection`, `segmentation`, `cleaning`, `color_detection`,
+`ocr`, `translation`, `drawing`) hold one file per implementation.
 
 ## Core abstractions (`core/plugin.py`)
 
-Every plugin subclasses `BasePlugin`, which defines three static methods every
-implementation should override:
-
-- `get_name() -> str` — display name (used by UIs/config).
-- `get_arguments() -> list[PluginArgument]` — declares the constructor
-  parameters (as `StringPluginArgument`, `IntPluginArgument`,
-  `BooleanPluginArgument`, `SelectPluginArgument`, `LanguageStringArgument`,
-  `PytorchDevicePluginArgument`, ...) so a config file or UI can construct the
-  plugin without knowing its Python signature ahead of time.
-- `is_valid() -> bool` — lets an implementation opt out of the registry (e.g.
-  if an optional dependency isn't installed).
+A plugin subclasses the interface of its stage and takes plain typed arguments. It knows
+nothing about YAML, forms or names on screen.
 
 The seven pipeline-stage base classes, each with a default no-op
 implementation and an async `__call__` entry point:
@@ -70,35 +57,37 @@ implementation and an async `__call__` entry point:
 | `Translator`    | `(batch of OcrResult) -> list[TranslatorResult]`                                 | Translated text + target language per section |
 | `Drawer`        | `(polygons, translations, colors) -> list[(drawn_image, drawn_mask)]`             | Rendered translated text plus an alpha mask for compositing |
 
-`construct_plugin(cls, arguments)` (also in `core/plugin.py`) takes a plugin
-class and a `dict` of raw argument values, matches them against
-`cls.get_arguments()`, applies each argument's `convert_fn` (e.g.
-`LanguageStringArgument` standardizes a language string via `langcodes`,
-`PytorchDevicePluginArgument` resolves a device string to a `torch.device`),
-and instantiates the class.
+## The two packages
 
-## Plugin registry & config loading (`get.py`)
+| Package | Holds |
+|---|---|
+| `comic-localizer` (this folder) | the interfaces, the pipelines and the plugins |
+| [`comic-localizer-config`](../config/README.md) | the registry, the options of each plugin with label, description and default, and reading YAML files |
 
-`get.py` aggregates every implementation from every category's `get.py` into
-one name → class registry (`get_all()`), and exposes:
+```mermaid
+flowchart LR
+    Y["config.yaml"] --> C["comic_localizer_config\nregistry.build(class, args)"]
+    O["installed plugin packages"] --> C
+    C -- "typed arguments" --> P["ImageToImagePipeline"]
+```
 
-- `construct_plugin_by_name(class_name, arguments)` — look up a class by name
-  and build it via `construct_plugin`.
-- `construct_image_to_image_pipeline_from_config(config_path)` — reads a YAML
-  file shaped like:
-  ```yaml
-  pipeline:
-    detector: {class: ExportedDetector, args: {model_path: "model.pt2"}}
-    segmenter: {class: TextMaskSegmenter, args: {device: cuda}}
-    cleaner:   {class: OpenCvCleaner, args: {}}
-    translator: {class: DeepLTranslator, args: {auth_key: "...", language: "en"}}
-    ocr:       {class: MangaOCR, args: {}}
-    drawer:    {class: HorizontalDrawer, args: {}}
-    color_detector: {class: Default}
-  ```
-  and constructs each named stage (`class: Default` skips the stage, leaving
-  the pipeline's built-in no-op base class in place), then builds an
-  `ImageToImagePipeline` from the results.
+`comic-localizer` never imports the config package. To add a plugin here, write the class,
+then describe its options in `config/src/comic_localizer_config/builtin`. A test compares
+the options with the arguments of the class. Limits on values, such as `confidence` from
+1 to 100, belong in the class.
+
+A config file looks like this. `class: Default` leaves a stage out:
+
+```yaml
+pipeline:
+  detector: {class: ExportedDetector, args: {model_path: "model.pt2"}}
+  segmenter: {class: TextMaskSegmenter, args: {device: cuda}}
+  cleaner: {class: OpenCvCleaner}
+  translator: {class: DeepLTranslator, args: {auth_key: "...", language: "en"}}
+  ocr: {class: MangaOCR}
+  drawer: {class: HorizontalDrawer, args: {font_file: "font.ttf"}}
+  color_detector: {class: Default}
+```
 
 ## Available plugin implementations
 
@@ -165,7 +154,9 @@ torch.export.save(
 | `text_free`, `text` | `TextOnPage` |
 
 For other names set `label_mapping`, which replaces this table. Every class of
-the model needs a target, `bubble`, `free` or `ignore`:
+the model needs a target. In code it is a dictionary, such as
+`{"speech": DetectionType.TextInBubble, "face": None}`, and `None` ignores the class. In a
+config file the targets are `bubble`, `free` and `ignore`:
 
 ```yaml
 label_mapping: "speech=bubble, sfx=free, face=ignore"
@@ -264,7 +255,7 @@ color detection read. It depends only on the pixels and masks inside the box:
 ### `ImageToImagePipeline` (`pipelines/image_to_image.py`)
 
 Constructed from one instance of each plugin base class (defaults to the
-no-op base classes if not supplied). Its `__call__(batch: list[np.ndarray])`
+no-op base classes if not supplied). A plugin of the wrong stage is refused. Its `__call__(batch: list[np.ndarray])`
 is the entire per-image translation flow — see the flowchart below. Two
 internal dataclasses carry state through the pipeline:
 
@@ -345,12 +336,13 @@ Unit/integration tests live in `localizer/tests/src/`, one file roughly per
 module (e.g. `test_cbz_pipeline.py`, `test_patched_ai_cleaner.py`,
 `test_components.py` for OCR/translation/cleaning/drawing plugin behavior).
 Run them with `pytest` from `localizer/tests/` (a separate `uv`-managed venv
-from the main `localizer/` package).
+from the main `localizer/` package). `config/tests/` covers the registry, config files,
+plugin packages and the UI, and uses the same venv.
 
 ## Checks
 
 The root `.charter/config.json` lists the parts of the repository: `localizer`,
-`cli`, `ui` and `training`. Each part has its own `.charter/config.json` with its
+`config`, `cli`, `ui` and `training`. Each part has its own `.charter/config.json` with its
 checks. Run them from the folder of the part. GitHub runs the same commands for
 every part on each pull request.
 

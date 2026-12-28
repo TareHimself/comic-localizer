@@ -1,0 +1,4 @@
+[tool.vulture]
+paths = ["src", "../ui/gradio_app.py"]
+exclude = ["*/.venv/*", "*/.local/*"]
+ignore_names = ["_render"]

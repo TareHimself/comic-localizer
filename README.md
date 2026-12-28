@@ -8,6 +8,7 @@ Extensible comic localizer
   
 ## Parts
 - [Actual Translator](./localizer/README.md)
+- [Config](./config/README.md) from YAML files, and how to add your own plugins
 - A [UI](./ui/README.md) for translating individual images
 - A basic [CLI](./cli/README.md) example
   
