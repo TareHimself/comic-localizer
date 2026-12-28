@@ -44,7 +44,11 @@ class _FakeTokenizerWithoutLangPair:
 
 class _FakeTokenizerWithLangPair(_FakeTokenizerWithoutLangPair):
     src_lang = None
+    lang_code_to_id = {"ja": 1, "en": 2}
     lang_code_to_token = {"en": ">>en<<"}
+
+    def _build_translation_inputs(self):
+        """Its presence marks a tokenizer of a multilingual model."""
 
 
 def _make_translator(monkeypatch, tokenizer):

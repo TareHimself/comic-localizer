@@ -8,10 +8,15 @@ import torch
 from test_manga_ocr import SMALL, TOKENIZER, VOCABULARY
 from transformers import (
     BertConfig,
+    FSMTConfig,
+    FSMTForConditionalGeneration,
     M2M100Config,
     M2M100ForConditionalGeneration,
     MarianConfig,
     MarianMTModel,
+    MBart50Tokenizer,
+    MBartConfig,
+    MBartForConditionalGeneration,
     NllbTokenizer,
     VisionEncoderDecoderConfig,
     VisionEncoderDecoderModel,
@@ -96,6 +101,25 @@ def save_marian(folder):
     save_with_made_up_weights(MarianMTModel(config), folder)
 
 
+def save_fsmt(folder):
+    """Laid out like facebook/wmt19-en-de."""
+    vocabulary = ["<s>", "<pad>", "</s>", "<unk>", "a", "a</w>", "b", "b</w>", "ab</w>"]
+    for side in ("src", "tgt"):
+        write_json(folder / f"vocab-{side}.json", numbered(vocabulary))
+    (folder / "merges.txt").write_text("a b</w> 1\n")
+    write_json(
+        folder / "tokenizer_config.json",
+        {"tokenizer_class": "FSMTTokenizer", "langs": ["en", "de"]},
+    )
+    config = FSMTConfig(
+        langs=["en", "de"],
+        src_vocab_size=len(vocabulary),
+        tgt_vocab_size=len(vocabulary),
+        **SMALL_TRANSLATOR,
+    )
+    save_with_made_up_weights(FSMTForConditionalGeneration(config), folder)
+
+
 def save_m2m100(folder):
     pieces = train_sentencepiece(folder / "sentencepiece.bpe.model")
     vocabulary = numbered(["<s>", "<pad>", "</s>", "<unk>", *pieces])
@@ -111,6 +135,21 @@ def save_nllb(folder):
     write_json(folder / "tokenizer_config.json", {"tokenizer_class": "NllbTokenizer"})
     specials_languages_and_mask = 4 + 202 + 1
     save_multilingual(folder, len(pieces) + specials_languages_and_mask)
+
+
+def save_mbart50(folder):
+    pieces = train_sentencepiece(folder / "sentencepiece.bpe.model")
+    MBart50Tokenizer.from_pretrained(folder).save_pretrained(folder)
+    write_json(
+        folder / "tokenizer_config.json", {"tokenizer_class": "MBart50Tokenizer"}
+    )
+    specials_languages_and_mask = 4 + 52 + 1
+    config = MBartConfig(
+        vocab_size=len(pieces) + specials_languages_and_mask,
+        tokenizer_class="MBart50Tokenizer",
+        **SMALL_TRANSLATOR,
+    )
+    save_with_made_up_weights(MBartForConditionalGeneration(config), folder)
 
 
 def save_multilingual(folder, vocabulary_size):

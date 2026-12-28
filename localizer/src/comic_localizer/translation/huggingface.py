@@ -10,6 +10,7 @@ from comic_localizer.core.plugin import (
     TranslatorResult,
 )
 from comic_localizer.generation import length_limit
+from comic_localizer.translation.model_language import find_language, known_languages
 from comic_localizer.utils import (
     get_default_language,
     get_default_torch_device,
@@ -29,18 +30,21 @@ class HuggingFaceTranslator(Translator):
     ) -> None:
         super().__init__()
         self.tokenizer: Any = AutoTokenizer.from_pretrained(model_url)  # pyright: ignore[reportUnknownMemberType]
+        self.source_code = self.target_code = None
+        codes = known_languages(self.tokenizer)  # pyright: ignore[reportUnknownMemberType]
+        if codes is not None:
+            self.source_code = find_language("input_language", input_language, codes)
+            self.target_code = find_language("output_language", output_language, codes)
         self.model: Any = AutoModelForSeq2SeqLM.from_pretrained(model_url).to(device)  # pyright: ignore[reportUnknownMemberType]
-        self.input_language = input_language
         self.output_language = standardize_language_code(output_language)
 
     def _tokenize(self, text: str) -> Any:
-        # Only tokenizers of multilingual models (mBART, M2M100, NLLB) have this.
-        if hasattr(self.tokenizer, "_build_translation_inputs"):
+        if self.target_code is not None:
             return self.tokenizer._build_translation_inputs(
                 text,
                 return_tensors="pt",
-                src_lang=self.input_language,
-                tgt_lang=self.output_language,
+                src_lang=self.source_code,
+                tgt_lang=self.target_code,
             )
         return self.tokenizer(text, return_tensors="pt")
 
