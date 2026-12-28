@@ -15,7 +15,7 @@ async def main():
     device = torch.device("cpu")
     pipeline = ImageToImagePipeline(
         translator=DeepLTranslator(auth_key="Some deepl api key"),
-        detector=ExportedDetector(r"Some detector.pt2 path", device=device),
+        detector=ExportedDetector(device=device),
         segmenter=TextMaskSegmenter(device=device),
         cleaner=OpenCvCleaner(),  # AllWhiteCleaner(),
         drawer=HorizontalDrawer(font_file=r"Some Font File"),

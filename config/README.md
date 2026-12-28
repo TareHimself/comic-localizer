@@ -15,7 +15,6 @@ pipeline:
   detector:
     class: ExportedDetector
     args:
-      model_path: model.pt2
       confidence: 80
 ```
 

@@ -2,7 +2,6 @@ pipeline:
   detector:
     class: ExportedDetector
     args:
-      model_path: PATH TO MODEL.pt2 HERE
       device: cuda
   segmenter:
     class: TextMaskSegmenter
