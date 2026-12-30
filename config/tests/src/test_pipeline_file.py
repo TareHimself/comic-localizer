@@ -52,7 +52,7 @@ def test_the_example_config_of_the_cli_builds_its_pipeline(tmp_path, monkeypatch
         "comic_localizer.detection.model_download.hf_hub_download",
         lambda repo, file, revision: str(model),
     )
-    stages["drawer"]["args"]["font_file"] = FONT
+    stages["drawer"]["args"]["font"] = FONT
     assert stages["segmenter"]["args"]["device"] == "cuda"
     stages["detector"]["args"]["device"] = "cpu"
     downloaded = {}
@@ -113,7 +113,7 @@ def test_a_file_picks_some_stages(tmp_path):
             {"ocr": {"class": "DebugOCR", "args": {"txt": "a"}}},
             "DebugOCR has no option txt. It has: text, language",
         ),
-        ({"drawer": {"class": "HorizontalDrawer"}}, "HorizontalDrawer needs font_"),
+        ({"drawer": {"class": "HorizontalDrawer"}}, "HorizontalDrawer needs font"),
     ],
 )
 def test_a_wrong_file_says_what_is_wrong(tmp_path, stages, message):
@@ -180,7 +180,7 @@ def test_the_cli_downloads_the_comic_ocr_once_and_then_works_offline(tmp_path):
         },
         ocr={"class": "ComicOCR", "args": {"device": "cpu"}},
         translator={"class": "PipeTranslator"},
-        drawer={"class": "PolyglyphDrawer", "args": {"font_files": FONT}},
+        drawer={"class": "PolyglyphDrawer", "args": {"fonts": FONT}},
     )
 
     def drawn(run: str, **settings: str) -> np.ndarray:
@@ -205,8 +205,8 @@ def test_the_cli_downloads_the_comic_ocr_once_and_then_works_offline(tmp_path):
 
 async def test_both_drawers_draw_the_translation_on_the_page(tmp_path):
     sizes = {"font_scale": 4, "line_spacing_percent": 15, "margin_percent": 20}
-    old = await translated(tmp_path, "HorizontalDrawer", font_file=FONT, **sizes)
-    new = await translated(tmp_path, "PolyglyphDrawer", font_files=FONT, **sizes)
+    old = await translated(tmp_path, "HorizontalDrawer", font=FONT, **sizes)
+    new = await translated(tmp_path, "PolyglyphDrawer", fonts=FONT, **sizes)
 
     assert dark_pixels(old) > 200
     assert dark_pixels(new) == pytest.approx(dark_pixels(old), rel=0.5)
@@ -228,7 +228,7 @@ async def test_fallback_fonts_and_columns_from_a_file(tmp_path):
     async def page_with(**settings: object) -> np.ndarray:
         values = REGISTRY.entry("PolyglyphDrawer").values(
             {
-                "font_files": f"{tmp_path / 'main.ttf'} ; {FONT}",
+                "fonts": f"{tmp_path / 'main.ttf'} ; {FONT}",
                 "font_scale": 8,
                 **settings,
             }
@@ -263,7 +263,7 @@ def test_the_lock_files_have_the_package():
 )
 @pytest.mark.parametrize(
     ("name", "font"),
-    [("HorizontalDrawer", "font_file"), ("PolyglyphDrawer", "font_files")],
+    [("HorizontalDrawer", "font"), ("PolyglyphDrawer", "fonts")],
 )
 def test_an_old_size_setting_is_refused_with_the_new_names(
     tmp_path, name: str, font: str, old: str

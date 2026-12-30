@@ -28,7 +28,6 @@ DEBUG_OCR_LANGUAGE = "en"
 DEBUG_TRANSLATED_TEXT = "translated"
 DEBUG_TRANSLATED_LANGUAGE = "fr"
 FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
-DRAWER_FONT = "dummy.ttf"  # real rendering paths monkeypatch load_font
 
 
 def box_polygon(height: int, width: int) -> np.ndarray:
@@ -129,14 +128,14 @@ async def test_opencv_cleaner_async_clean():
     assert out[0].shape == frame.shape
 
 
-def test_horizontal_drawer_requires_a_font_file():
-    """No font ships with the repo, so a font_file must be supplied."""
+def test_horizontal_drawer_requires_a_font():
+    """No font ships with the repo, so a font must be supplied."""
     with pytest.raises(ValueError):
         HorizontalDrawer()
 
 
 def test_horizontal_drawer_does_not_draw_a_text_without_letters():
-    drawer = HorizontalDrawer(font_file=FONT)
+    drawer = HorizontalDrawer(font=FONT)
     translation = TranslatorResult(text="   ", language="en")
     color = ColorDetectionResult(np.array([255, 255, 255], dtype=np.uint8))
 
@@ -146,7 +145,7 @@ def test_horizontal_drawer_does_not_draw_a_text_without_letters():
 
 
 def test_horizontal_drawer_says_that_a_text_does_not_fit():
-    drawer = HorizontalDrawer(font_file=FONT)
+    drawer = HorizontalDrawer(font=FONT)
     polygon = box_polygon(10, 10)
     translation = TranslatorResult(text="hello", language="en")
     color = ColorDetectionResult(np.array([255, 255, 255], dtype=np.uint8))
@@ -160,7 +159,7 @@ def test_horizontal_drawer_draw_text_renders_requested_rgb_color(monkeypatch):
     """Drawn text pixels must use the requested RGB color, not have red/blue swapped."""
     from PIL import ImageFont
 
-    drawer = HorizontalDrawer(font_file=DRAWER_FONT)
+    drawer = HorizontalDrawer(font=FONT)
     polygon = box_polygon(40, 40)
     translation = TranslatorResult(text="A", language="en")
     red = np.array([255, 0, 0], dtype=np.uint8)
@@ -191,7 +190,7 @@ def test_horizontal_drawer_draw_text_renders_requested_rgb_color(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_horizontal_drawer_async_draw_returns_a_result_for_each_item(monkeypatch):
-    drawer = HorizontalDrawer(font_file=DRAWER_FONT)
+    drawer = HorizontalDrawer(font=FONT)
     polygon = box_polygon(8, 8)
     translation = TranslatorResult(text="hello", language="en")
     color = ColorDetectionResult(np.array([255, 255, 255], dtype=np.uint8))

@@ -4,7 +4,6 @@ import os
 import unicodedata
 from dataclasses import dataclass, replace
 from itertools import accumulate
-from pathlib import Path
 from typing import override
 
 import cv2
@@ -21,6 +20,7 @@ from comic_localizer.core.plugin import (
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon, Vector3u8
+from comic_localizer.drawing.font_source import FontError, local_font
 from comic_localizer.drawing.phrases import uncut_texts
 from comic_localizer.drawing.sizes import (
     NO_VISIBLE_LETTERS,
@@ -71,7 +71,7 @@ class PolyglyphDrawer(Drawer):
 
     def __init__(
         self,
-        font_files: list[str] | None = None,
+        fonts: list[str] | None = None,
         font_scale: float = 1,
         min_font_size_percent: float = 17,
         line_spacing_percent: float = 7,
@@ -86,7 +86,7 @@ class PolyglyphDrawer(Drawer):
         self.direction = parse_setting(Direction, direction)
         check_combination(self.orientation, self.direction)
         self.hyphenate = hyphenate
-        self.font = _load_fonts(font_files)
+        self.font = _load_fonts(fonts)
         self.pool = pg.ThreadPool(min(MAX_THREADS, os.cpu_count() or 1))
         self.size_settings = SizeSettings(
             font_scale, min_font_size_percent, line_spacing_percent, margin_percent
@@ -209,23 +209,21 @@ class PolyglyphDrawer(Drawer):
         return results
 
 
-def _load_fonts(font_files: list[str] | None) -> pg.FontPack:
-    if not font_files:
-        raise ValueError("PolyglyphDrawer needs font_files (see fonts/FONTS.md)")
-    main, *fallbacks = map(_load_font, font_files)
+def _load_fonts(fonts: list[str] | None) -> pg.FontPack:
+    if not fonts:
+        raise ValueError("PolyglyphDrawer needs fonts (see fonts/FONTS.md)")
+    main, *fallbacks = map(_load_font, fonts)
     return pg.FontPack(main, fallbacks)
 
 
-def _load_font(font_file: str) -> pg.Font:
-    if not font_file:
-        raise ValueError("font_files has an empty entry")
-    path = Path(font_file)
-    if not path.is_file():
-        raise ValueError(f'font_files: "{font_file}" does not exist')
+def _load_font(source: str) -> pg.Font:
+    if not source:
+        raise FontError("fonts has an empty entry")
+    content = local_font(source).read_bytes()
     try:
-        return pg.Font.from_bytes(path.read_bytes())
+        return pg.Font.from_bytes(content)
     except ValueError as error:
-        raise ValueError(f'font_files: "{font_file}" is not a font') from error
+        raise FontError(f'Polyglyph cannot use the font "{source}": {error}') from error
 
 
 def _corners(polygon: Polygon) -> NDArray[np.floating]:

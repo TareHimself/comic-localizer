@@ -273,18 +273,18 @@ def test_without_hyphenation_no_word_is_split(
 
 
 @pytest.mark.parametrize(
-    ("font_files", "problem"),
+    ("fonts", "problem"),
     [
-        ([FONT, "missing.ttf"], 'font_files: "missing.ttf"'),
-        ([FONT, "", FONT], "font_files has an empty entry"),
-        ([__file__], "font_files: .* is not a font"),
-        ([], "needs font_files"),
-        (None, "needs font_files"),
+        ([FONT, "missing.ttf"], 'The font "missing.ttf" does not exist'),
+        ([FONT, "", FONT], "fonts has an empty entry"),
+        ([__file__], "is not a font"),
+        ([], "needs fonts"),
+        (None, "needs fonts"),
     ],
 )
-def test_wrong_font_files_are_refused(font_files: list[str] | None, problem: str):
+def test_wrong_fonts_are_refused(fonts: list[str] | None, problem: str):
     with pytest.raises(ValueError, match=problem):
-        PolyglyphDrawer(font_files)
+        PolyglyphDrawer(fonts)
 
 
 @pytest.mark.parametrize("setting", ["orientation", "direction"])

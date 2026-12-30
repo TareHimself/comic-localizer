@@ -12,6 +12,7 @@ from comic_localizer.core.plugin import (
     TranslatorResult,
 )
 from comic_localizer.core.typing import Polygon
+from comic_localizer.drawing.font_source import local_font
 from comic_localizer.drawing.sizes import NO_VISIBLE_LETTERS, SizeSettings
 from comic_localizer.utils import (
     FontFitResult,
@@ -31,7 +32,7 @@ class HorizontalDrawer(Drawer):
 
     def __init__(
         self,
-        font_file: Optional[str] = None,  # required; see fonts/FONTS.md
+        font: Optional[str] = None,  # required; see fonts/FONTS.md
         font_scale: float = 1,
         min_font_size_percent: float = 17,
         line_spacing_percent: float = 7,
@@ -39,9 +40,9 @@ class HorizontalDrawer(Drawer):
         margin_percent: float = 10,
     ) -> None:
         super().__init__()
-        if not font_file:
-            raise ValueError("HorizontalDrawer needs a font_file (see fonts/FONTS.md)")
-        self.font_file = font_file
+        if not font:
+            raise ValueError("HorizontalDrawer needs a font (see fonts/FONTS.md)")
+        self.font_file = str(local_font(font, search_installed=True))
         self.size_settings = SizeSettings(
             font_scale, min_font_size_percent, line_spacing_percent, margin_percent
         )

@@ -39,7 +39,7 @@ async def test_an_installed_plugin_works_in_a_file_and_in_the_ui(
         ocr={"class": "ShoutingOCR", "args": args},
         drawer={
             "class": "HorizontalDrawer",
-            "args": {"font_file": FONT, "font_scale": 6},
+            "args": {"font": FONT, "font_scale": 6},
         },
     )
 

@@ -130,11 +130,11 @@ OFFERED: dict[str, dict[str, tuple[str, dict[str, Any]]]] = {
         ),
     },
     "drawer": {
-        "HorizontalDrawer": ("Horizontal", {"font_file": "", **FONT_SIZES}),
+        "HorizontalDrawer": ("Horizontal", {"font": "", **FONT_SIZES}),
         "PolyglyphDrawer": (
             "Polyglyph",
             {
-                "font_files": "",
+                "fonts": "",
                 **FONT_SIZES,
                 "outline_percent": 5,
                 "orientation": "automatic",
@@ -287,17 +287,17 @@ def test_a_wrong_label_mapping_stops_before_the_model_loads(text: str, problem: 
 
 
 @pytest.mark.parametrize(
-    ("font_files", "problem"),
+    ("fonts", "problem"),
     [
-        ([FONT], "font_files has to be one text"),
-        (f"{FONT}; missing.ttf", 'font_files: "missing.ttf" does not exist'),
-        (f"{FONT};;{FONT}", "font_files has an empty entry"),
-        (f"{FONT};", "font_files has an empty entry"),
+        ([FONT], "fonts has to be one text"),
+        (f"{FONT}; missing.ttf", 'The font "missing.ttf" does not exist'),
+        (f"{FONT};;{FONT}", "fonts has an empty entry"),
+        (f"{FONT};", "fonts has an empty entry"),
     ],
 )
-def test_wrong_font_files(font_files: object, problem: str):
+def test_wrong_fonts(fonts: object, problem: str):
     with pytest.raises(ValueError, match=problem):
-        REGISTRY.build({"class": "PolyglyphDrawer", "args": {"font_files": font_files}})
+        REGISTRY.build({"class": "PolyglyphDrawer", "args": {"fonts": fonts}})
 
 
 def test_without_polyglyph_the_other_drawer_is_offered():
@@ -308,7 +308,7 @@ from comic_localizer.core.plugin import Drawer
 from comic_localizer_config import default_registry
 registry = default_registry()
 assert [e.name for e in registry.subclasses_of(Drawer)] == ["HorizontalDrawer"]
-registry.build({{"class": "HorizontalDrawer", "args": {{"font_file": {FONT!r}}}}})
+registry.build({{"class": "HorizontalDrawer", "args": {{"font": {FONT!r}}}}})
 """
     subprocess.run([sys.executable, "-c", script], check=True)
 
@@ -331,7 +331,7 @@ def test_local_translators_say_that_the_model_has_to_know_the_language(name: str
         assert options[setting].description.endswith("The model has to know it")
 
 
-DRAWER_FONTS = {"HorizontalDrawer": "font_file", "PolyglyphDrawer": "font_files"}
+DRAWER_FONTS = {"HorizontalDrawer": "font", "PolyglyphDrawer": "fonts"}
 
 
 @pytest.mark.parametrize("name", DRAWER_FONTS)
