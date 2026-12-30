@@ -16,7 +16,7 @@ def add_segmenters(registry: Registry) -> None:
                 "TareHimself/comic-text-mask",
             ),
             Text(
-                "revision", "Revision", "Tag / branch / commit (blank = latest)", "v3"
+                "revision", "Revision", "Tag / branch / commit (blank = latest)", "v4"
             ),
             Device("device", "Device"),
             Integer("batch_size", "Batch Size", "Crops per forward pass", 16),
