@@ -22,7 +22,7 @@ from fontTools.ttLib import TTFont
 from PIL import ImageFont
 from stand_in_hub import served
 
-FONT = Path(__file__).parents[3] / "fonts/reiko.ttf"
+FONT = Path(__file__).parents[3] / "fonts/LXGWMarkerGothic-Regular.ttf"
 DRAWERS = [
     pytest.param(lambda source: HorizontalDrawer(source), id="horizontal"),
     pytest.param(lambda source: PolyglyphDrawer([source]), id="polyglyph"),
@@ -232,7 +232,7 @@ async def test_horizontal_takes_every_font_that_pillow_opens(
     for place_of_installed_fonts in ("WINDIR", "XDG_DATA_HOME"):
         monkeypatch.setenv(place_of_installed_fonts, str(tmp_path))
     source = source.format(folder=folder)
-    assert ImageFont.truetype(source, 10).getname()[0] == "reikofont"
+    assert ImageFont.truetype(source, 10).getname()[0] == "LXGW Marker Gothic"
 
     drawn = await picture_of(HorizontalDrawer(source))
 

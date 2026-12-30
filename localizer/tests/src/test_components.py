@@ -27,7 +27,7 @@ DEBUG_OCR_TEXT = "hello"
 DEBUG_OCR_LANGUAGE = "en"
 DEBUG_TRANSLATED_TEXT = "translated"
 DEBUG_TRANSLATED_LANGUAGE = "fr"
-FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
+FONT = str(Path(__file__).parents[3] / "fonts/LXGWMarkerGothic-Regular.ttf")
 
 
 def box_polygon(height: int, width: int) -> np.ndarray:

@@ -10,7 +10,7 @@ from comic_localizer.core.constants import DetectionType
 from comic_localizer.core.plugin import DetectionResult, Detector, Segmenter
 
 ROOT = Path(__file__).parents[3]
-FONT = ROOT / "fonts/reiko.ttf"
+FONT = ROOT / "fonts/LXGWMarkerGothic-Regular.ttf"
 SIZE = (1600, 1200)
 
 

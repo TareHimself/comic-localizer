@@ -1,6 +1,7 @@
 # Fonts
 
-No default font is set. `HorizontalDrawer` (`font` in the config) and `PolyglyphDrawer`
+The tests use `LXGWMarkerGothic-Regular.ttf` in this folder (license: `LXGWMarkerGothic-OFL.txt`). You can use it
+too, but no default font is set. `HorizontalDrawer` (`font` in the config) and `PolyglyphDrawer`
 (`fonts`) need a TrueType or OpenType file. Give its path, such as `fonts/AnimeAce2.ttf`, or a
 link to it. If `HorizontalDrawer` cannot open a path, it uses an installed font with the same file
 name, if there is one.
@@ -22,6 +23,7 @@ have the [Open Font License](https://openfontlicense.org), which also allows com
 
 | Font | Good for | Letters |
 |---|---|---|
+| [LXGW Marker Gothic](https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/lxgwmarkergothic/LXGWMarkerGothic-Regular.ttf) | dialogue in many languages, marker pen | Latin, Cyrillic, Greek, Vietnamese, Japanese, Chinese |
 | [Comic Relief Bold](https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/comicrelief/ComicRelief-Bold.ttf) | dialogue, heavy | Latin, Cyrillic |
 | [Comic Neue Bold](https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/comicneue/ComicNeue-Bold.ttf) | dialogue, lighter | Latin |
 | [Balsamiq Sans Bold](https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/balsamiqsans/BalsamiqSans-Bold.ttf) | dialogue, wide | Latin, Cyrillic |

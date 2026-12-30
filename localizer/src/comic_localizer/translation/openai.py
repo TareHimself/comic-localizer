@@ -1,5 +1,4 @@
 import asyncio
-import openai
 from comic_localizer.core.plugin import (
     Translator,
     TranslatorResult,
@@ -7,6 +6,7 @@ from comic_localizer.core.plugin import (
 )
 from pydantic import BaseModel
 
+from comic_localizer.openai_client import openai_client
 from comic_localizer.utils import get_default_language, standardize_language_code
 
 
@@ -31,12 +31,7 @@ class OpenAiTranslator(Translator):
         model=MODELS[0][1],
     ) -> None:
         super().__init__()
-
-        # api_key = os.getenv("OPENAI_API_KEY")
-
-        if not api_key:
-            raise ValueError("Missing OpenAI API key")
-        self.openai = openai.Client(api_key=api_key)
+        self.openai = openai_client(api_key, used_by=type(self).__name__)
         self.language = standardize_language_code(language)
         self.model = model
         self.instructions = f"""Auto-detect the source language and translate into {self.language}.

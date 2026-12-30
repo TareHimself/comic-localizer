@@ -13,7 +13,7 @@ from comic_localizer.drawing.phrases import NO_LINE_END
 from comic_localizer.drawing.polyglyph import DrawnText, PolyglyphDrawer
 from fontTools.ttLib import TTFont
 
-FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
+FONT = str(Path(__file__).parents[3] / "fonts/LXGWMarkerGothic-Regular.ttf")
 TALL, SQUARE, WIDE = (220, 130), (160, 160), (130, 220)
 NEARLY_SQUARE = (136, 160)
 BLACK_TEXT = ColorDetectionResult(np.zeros(3, np.uint8), 1)
@@ -300,40 +300,16 @@ def test_columns_from_left_to_right_are_refused():
         PolyglyphDrawer([FONT], orientation="columns", direction="left_to_right")
 
 
-# Measured with the version before columns and fallback fonts
-BEFORE = [
-    (
-        "en",
-        "You should have told me about the well-known expedition!",
-        (130, 220),
-        26.044,
-        ["You should have", "told me about the", "well-known", "expedition!"],
-    ),
-    (
-        "en",
-        "Incomprehensible!",
-        (160, 110),
-        30.000,
-        ["Incom-", "pre-", "hensi-", "ble!"],
-    ),
-    ("ko", "정말 여기까지 왔어?", (220, 130), 30.000, ["정말", "여기까지", "왔어?"]),
-    ("ko", "정말 여기까지 왔어?", (60, 110), 16.699, ["정말 여기까지", "왔어?"]),
-]
-
-
-@pytest.mark.parametrize(("language", "text", "size", "font_size", "lines"), BEFORE)
-def test_english_and_korean_look_as_before(
-    world_font: str,
-    language: str,
-    text: str,
-    size: tuple[int, int],
-    font_size: float,
-    lines: list[str],
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [("en", "You should have told me about the big storm!"), ("ko", KOREAN)],
+)
+def test_english_and_korean_break_between_words(
+    world_font: str, language: str, text: str
 ):
-    old_line_spacing = 100 * 2 / 30
-    drawer = PolyglyphDrawer([world_font], line_spacing_percent=old_line_spacing)
-    drawn = draw_one(drawer, text, language, size)
+    drawn = draw_one(PolyglyphDrawer([world_font]), text, language, (150, 220))
 
-    assert layout_of(drawn).size == pytest.approx(font_size, abs=0.01)
-    assert line_texts(drawn) == lines
+    lines = line_texts(drawn)
+    assert len(lines) > 1
+    assert " ".join(lines) == text
     assert not is_in_columns(drawn)

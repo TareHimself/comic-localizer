@@ -28,8 +28,10 @@ from test_bubble_shape import (
 )
 
 SHORT = "HELLO"
+SAME_LINES_AT_EVERY_SIZE = "WE ALL LEFT WHEN THE BIG STORM CAME"
 LONG = "You should have told me about the well-known expedition before we left!"
 USUAL_PAGE = (1600, 1100)
+ROUNDING_PER_LINE_PX = 1.5
 BUBBLE: Box = (100, 100, 500, 400)
 OTHER_BUBBLE: Box = (100, 600, 500, 900)
 TINY_BUBBLE: Box = (700, 100, 730, 130)
@@ -89,12 +91,13 @@ async def shares_of_page(drawer: Drawer, text: str) -> list[float]:
     return heights
 
 
-@pytest.mark.parametrize("text", [SHORT, LONG])
-async def test_horizontal_text_follows_the_resolution(text: str):
+@pytest.mark.parametrize(("text", "lines"), [(SHORT, 1), (SAME_LINES_AT_EVERY_SIZE, 2)])
+async def test_horizontal_text_follows_the_resolution(text: str, lines: int):
     half, normal, double = await shares_of_page(HorizontalDrawer(FONT), text)
 
-    assert half == pytest.approx(normal, rel=0.08)
-    assert double == pytest.approx(normal, rel=0.08)
+    rounding = lines * ROUNDING_PER_LINE_PX / (USUAL_PAGE[0] / 2)
+    assert half == pytest.approx(normal, abs=rounding)
+    assert double == pytest.approx(normal, abs=rounding)
 
 
 @pytest.mark.parametrize("text", [SHORT, LONG])

@@ -12,7 +12,7 @@ from comic_localizer.core.plugin import (
 from comic_localizer.drawing.polyglyph import PolyglyphDrawer, remove_letters
 from fontTools.ttLib import TTFont
 
-FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
+FONT = str(Path(__file__).parents[3] / "fonts/LXGWMarkerGothic-Regular.ttf")
 RED = np.array([255, 0, 0], np.uint8)
 BLUE = np.array([0, 0, 255], np.uint8)
 BUBBLE = (40, 30, 240, 170)

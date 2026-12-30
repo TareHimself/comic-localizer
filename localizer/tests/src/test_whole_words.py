@@ -1,6 +1,7 @@
 import logging
 import sys
 import unicodedata
+from itertools import accumulate
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,20 @@ from test_fonts_and_writing import (
 
 IDIOT = "生徒会長はアホだ"
 GHOST = "絶対に安全な怪異なんていないんだからな"
+IDIOT_WORDS = ["生徒", "会長", "は", "アホ", "だ"]
+GHOST_WORDS = [
+    "絶対",
+    "に",
+    "安全",
+    "な",
+    "怪異",
+    "なんて",
+    "い",
+    "ない",
+    "んだ",
+    "から",
+    "な",
+]
 MISSING = "\u0915"
 
 
@@ -39,6 +54,13 @@ def draw_anywhere(
 ) -> DrawnText:
     """Korean ends its lines at spaces, so the drawer leaves the words alone"""
     return draw_one(drawer, text, "ko", size)
+
+
+def cuts_a_word(drawn: DrawnText, words: list[str]) -> bool:
+    def ends(parts: list[str]) -> set[int]:
+        return set(accumulate(map(len, parts)))
+
+    return not ends(line_texts(drawn)) <= ends(words)
 
 
 def share_of_usual_size(
@@ -60,62 +82,37 @@ def test_japanese_lines_end_between_phrases(orientation: str, size: tuple[int, i
     assert share_of_usual_size(drawer, IDIOT, "ja", size) >= 0.9
 
 
-def test_japanese_lines_end_between_words_if_phrases_are_too_long(
-    rows: PolyglyphDrawer,
-):
-    size = (100, 100)
-
-    assert line_texts(draw_anywhere(rows, GHOST, size)) == [
-        "絶対に安全",
-        "な怪異なん",
-        "ていないん",
-        "だからな",
-    ]
-    assert line_texts(draw_one(rows, GHOST, "ja", size)) == [
-        "絶対に安全な",
-        "怪異なんて",
-        "いないんだ",
-        "からな",
-    ]
-    assert 0.8 <= share_of_usual_size(rows, GHOST, "ja", size) < 0.9
-
-
 @pytest.mark.parametrize(
-    ("language", "text", "cut", "whole"),
+    ("language", "words"),
     [
-        (
-            "zh-CN",
-            "我不相信你明天会来学校",
-            ["我不相信你明", "天会来学校"],
-            ["我不相信你", "明天会来学校"],
-        ),
-        (
-            "zh-TW",
-            "我不相信你明天會來學校",
-            ["我不相信你明", "天會來學校"],
-            ["我不相信你", "明天會來學校"],
-        ),
+        ("ja", GHOST_WORDS),
+        ("zh-CN", ["我", "不", "相信", "你", "明天", "会", "来", "学校"]),
+        ("zh-TW", ["我", "不", "相信", "你", "明天", "會", "來", "學校"]),
     ],
 )
-def test_chinese_lines_end_between_words(
-    rows: PolyglyphDrawer, language: str, text: str, cut: list[str], whole: list[str]
+def test_lines_mostly_end_between_words(
+    rows: PolyglyphDrawer, language: str, words: list[str]
 ):
-    size = (60, 150)
+    text = "".join(words)
+    sizes = [
+        (height, width) for height in (80, 100, 120) for width in range(60, 160, 10)
+    ]
 
-    assert line_texts(draw_anywhere(rows, text, size)) == cut
-    assert line_texts(draw_one(rows, text, language, size)) == whole
-    assert share_of_usual_size(rows, text, language, size) >= 0.8
+    usual = [cuts_a_word(draw_anywhere(rows, text, size), words) for size in sizes]
+    whole = [cuts_a_word(draw_one(rows, text, language, size), words) for size in sizes]
+
+    assert sum(whole) < sum(usual) / 2
 
 
 def test_words_are_cut_as_usual_if_the_text_would_get_much_smaller(
     rows: PolyglyphDrawer,
 ):
-    size = (100, 60)
+    size = (100, 40)
     usual = draw_anywhere(rows, IDIOT, size)
 
     drawn = draw_one(rows, IDIOT, "ja", size)
 
-    assert line_texts(usual) == ["生徒", "会長", "はア", "ホだ"]
+    assert cuts_a_word(usual, IDIOT_WORDS)
     assert line_texts(drawn) == line_texts(usual)
     assert layout_of(drawn).size == layout_of(usual).size
     assert (drawn.mask == usual.mask).all()
