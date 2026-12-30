@@ -29,6 +29,26 @@ A detection model is included. `ExportedDetector` downloads version `v1.1` of [c
 
 [ARCHITECTURE.md](ARCHITECTURE.md#model-files) describes the file and how to make one.
 
+## Comic OCR
+`ComicOCR` reads Japanese, English, Spanish, Korean and Chinese, and tells the translator which language each text has. It downloads version `v1` of [comic-ocr](https://huggingface.co/TareHimself/comic-ocr) (140 MB) the first time, then uses the downloaded files, also offline.
+
+```yaml
+ocr:
+  class: ComicOCR
+  args:
+    device: cuda
+```
+
+| To use | Set |
+|---|---|
+| another version | `revision`, such as `v1`. Blank means the newest, so results can change by themselves |
+| another published model | `repo`, a Hugging Face repo with the same files |
+| your own files | `model_path`, a folder. Then `repo` and `revision` do nothing |
+
+A text can have up to 200 letters. The end of a longer one is missing.
+
+[ARCHITECTURE.md](ARCHITECTURE.md#comic-ocr-files) describes the files.
+
 ## Optional: CUDA PyTorch
 If you want CUDA-enabled PyTorch, install the matching CUDA wheel after syncing dependencies.
 

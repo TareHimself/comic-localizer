@@ -1,10 +1,12 @@
 """Pipelines from YAML files."""
 
+import os
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 import torch
@@ -18,7 +20,9 @@ from comic_localizer.core.plugin import (
 )
 from fontTools.ttLib import TTFont
 from pages import BUBBLE, FONT, ROOT, OneBubble, dark_pixels, save_config, white_page
-from painted_model import GREEN, RED, Paint, save_model
+from painted_model import GREEN, RED, Paint, painted_page, save_model
+from stand_in_hub import Hub, served
+from tiny_comic_ocr import save_reader_that_writes
 
 from comic_localizer_config import ConfigError, default_registry, load_pipeline
 
@@ -156,6 +160,47 @@ def test_the_cli_shows_the_message_and_nothing_else(tmp_path):
     assert result.returncode == 1
     assert result.stderr.strip().endswith("no option txt. It has: text, language")
     assert "Traceback" not in result.stderr
+
+
+def test_the_cli_downloads_the_comic_ocr_once_and_then_works_offline(tmp_path):
+    hub = Hub()
+    save_reader_that_writes(tmp_path / "ocr", "<en>", *"hi you!")
+    files = {file.name: file.read_bytes() for file in (tmp_path / "ocr").iterdir()}
+    hub.files = {("TareHimself/comic-ocr", "v1"): files}
+    detector = save_model(tmp_path / "model.pt2", [Paint(RED, "bubble")])
+    page = tmp_path / "page.png"
+    cv2.imwrite(
+        str(page), painted_page(640, 640, [(RED, (100, 100, 500, 400))])[..., ::-1]
+    )
+    config = save_config(
+        tmp_path,
+        detector={
+            "class": "ExportedDetector",
+            "args": {"model_path": str(detector), "device": "cpu"},
+        },
+        ocr={"class": "ComicOCR", "args": {"device": "cpu"}},
+        translator={"class": "PipeTranslator"},
+        drawer={"class": "PolyglyphDrawer", "args": {"font_files": FONT}},
+    )
+
+    def drawn(run: str, **settings: str) -> np.ndarray:
+        output = tmp_path / run
+        subprocess.run(
+            [sys.executable, CLI, "-f", str(page), "-c", str(config), "-o", output],
+            env={**os.environ, "HF_HUB_CACHE": str(tmp_path / "cache"), **settings},
+            check=True,
+        )
+        return cv2.imread(str(output / "page.png"))
+
+    with served(hub) as address:
+        first = drawn("first", HF_ENDPOINT=address)
+        assert any("model.safetensors" in request for request in hub.requests)
+        hub.requests.clear()
+        offline = drawn("offline", HF_ENDPOINT=address, HF_HUB_OFFLINE="1")
+
+    assert dark_pixels(first) > 0
+    assert (offline == first).all()
+    assert hub.requests == []
 
 
 async def test_both_drawers_draw_the_translation_on_the_page(tmp_path):

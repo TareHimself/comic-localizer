@@ -1,3 +1,8 @@
+from comic_localizer.ocr.comic_ocr import (
+    PUBLISHED_REPO,
+    PUBLISHED_REVISION,
+    ComicOCR,
+)
 from comic_localizer.ocr.debug import DebugOCR
 from comic_localizer.ocr.google_cloud import GoogleCloudOCR
 from comic_localizer.ocr.huggingface import HuggingFaceOCR
@@ -28,6 +33,32 @@ def add_ocrs(registry: Registry) -> None:
                 "Model",
                 "The Hugging Face ocr model to use",
                 "TareHimself/manga-ocr-base",
+            ),
+            Device("device", "Device"),
+        ],
+    )
+    registry.add(
+        ComicOCR,
+        label="Comic",
+        options=[
+            Text(
+                "model_path",
+                "Model Path",
+                "Local folder with the model files. Leave blank to download from the "
+                "Hub.",
+                "",
+            ),
+            Text(
+                "repo",
+                "Model Repo",
+                "HuggingFace repo id (used when Model Path is blank)",
+                PUBLISHED_REPO,
+            ),
+            Text(
+                "revision",
+                "Revision",
+                "Tag / branch / commit (blank = latest, used when Model Path is blank)",
+                PUBLISHED_REVISION,
             ),
             Device("device", "Device"),
         ],
