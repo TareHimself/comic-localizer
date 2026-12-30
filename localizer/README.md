@@ -49,6 +49,9 @@ A text can have up to 200 letters. The end of a longer one is missing.
 
 [ARCHITECTURE.md](ARCHITECTURE.md#comic-ocr-files) describes the files.
 
+## Fonts
+A drawer needs a font: `font` of `HorizontalDrawer`, or `fonts` of `PolyglyphDrawer`. Both take a file or a link. A link is downloaded the first time, then also works offline. [FONTS.md](../fonts/FONTS.md) lists free fonts with links to copy.
+
 ## Optional: CUDA PyTorch
 If you want CUDA-enabled PyTorch, install the matching CUDA wheel after syncing dependencies.
 
@@ -84,11 +87,11 @@ It fits the text into the shape of the bubble. `HorizontalDrawer` uses the large
 
 Lines of Japanese and Chinese end between words, found by [BudouX](https://github.com/google/budoux). They end between whole phrases if the text keeps 90% of its size, else between words if it keeps 80%, else anywhere the typesetting rules allow. BudouX guesses, so slang can still be cut. In code, the lines of a result have an invisible U+2060 between letters that stay together.
 
-It takes the arguments of `HorizontalDrawer`, but `font_files` instead of `font_file`, and these:
+It takes the arguments of `HorizontalDrawer`, but `fonts` instead of `font`, and these:
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `font_files` | | One or more font files with `;` between them. A letter that the first font lacks comes from the next one that has it. In code it is a list |
+| `fonts` | | One or more font files, or [links to them](../fonts/FONTS.md), with `;` between them. A letter that the first font lacks comes from the next one that has it. In code it is a list |
 | `outline_percent` | `5` | Outline width on each side of a letter, in percent of the font size |
 | `orientation` | `automatic` | `rows` or `columns`. `automatic` uses columns for Japanese and Chinese in bubbles with a height of at least 85% of the width |
 | `direction` | `automatic` | The side where reading starts: `left_to_right` or `right_to_left`. `automatic` follows the language. Columns cannot go from left to right |
@@ -98,7 +101,7 @@ It takes the arguments of `HorizontalDrawer`, but `font_files` instead of `font_
 drawer:
   class: PolyglyphDrawer
   args:
-    font_files: fonts/comic.ttf; fonts/arial.ttf; fonts/malgun.ttf
+    fonts: https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/comicrelief/ComicRelief-Bold.ttf; fonts/malgun.ttf
 ```
 
 A value that is not `automatic` applies to every text, whatever its language is.

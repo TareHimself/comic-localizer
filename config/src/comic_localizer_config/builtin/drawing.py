@@ -20,7 +20,7 @@ def add_drawers(registry: Registry) -> None:
         HorizontalDrawer,
         label="Horizontal",
         options=[
-            Text("font_file", "Font File", "The font file to draw with"),
+            Text("font", "Font", "The font to draw with, a file or a link to one"),
             *_size_options(),
         ],
     )
@@ -67,11 +67,11 @@ def _add_polyglyph(registry: Registry) -> None:
         label="Polyglyph",
         options=[
             Text(
-                "font_files",
-                "Font Files",
-                f'The font files to draw with, with "{FONT_SEPARATOR}" between them. '
+                "fonts",
+                "Fonts",
+                f'Font files or links to them, with "{FONT_SEPARATOR}" between them. '
                 "A letter that the first one lacks comes from the next one that has it",
-                read=split_font_files,
+                read=split_fonts,
             ),
             *_size_options(),
             Integer(
@@ -115,9 +115,9 @@ def _add_polyglyph(registry: Registry) -> None:
     )
 
 
-def split_font_files(font_files: object) -> list[str]:
-    if not isinstance(font_files, str):
+def split_fonts(fonts: object) -> list[str]:
+    if not isinstance(fonts, str):
         raise ValueError(
-            f'has to be one text, with "{FONT_SEPARATOR}" between the files'
+            f'has to be one text, with "{FONT_SEPARATOR}" between the fonts'
         )
-    return [file.strip() for file in font_files.split(FONT_SEPARATOR)]
+    return [font.strip() for font in fonts.split(FONT_SEPARATOR)]

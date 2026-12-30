@@ -41,7 +41,7 @@ def test_the_ui_offers_every_plugin_and_option(open_ui):
     show = app["_option_component"]
     gradio.reset_mock()
     options = {o.name: o for o in REGISTRY.entry("PolyglyphDrawer").options}
-    show(options["font_files"], "a.ttf")
+    show(options["fonts"], "a.ttf")
     show(options["margin_percent"], 10)
     show(options["hyphenate"], True)
     show(options["direction"], "automatic")
@@ -60,7 +60,7 @@ def test_a_saved_config_loads_in_the_ui_and_in_the_cli(open_ui):
     config["drawer"] = {
         "class": "HorizontalDrawer",
         "args": REGISTRY.entry("HorizontalDrawer").values(
-            {"font_file": FONT, "margin_percent": 9}
+            {"font": FONT, "margin_percent": 9}
         ),
     }
     saved = app["_to_yaml"](config, "Translate")
@@ -164,7 +164,7 @@ def test_the_ui_takes_a_font_scale_with_decimals(open_ui):
 
     config = app["_default_config"]()
     config["detector"] = config["segmenter"] = {"class": "Default", "args": {}}
-    args = entry.form_values({"font_file": FONT, "font_scale": 1.2})
+    args = entry.form_values({"font": FONT, "font_scale": 1.2})
     config["drawer"] = {"class": "HorizontalDrawer", "args": args}
     saved = app["_to_yaml"](config, "Translate")
     [loaded, *_] = app["_from_yaml"](saved, app["_default_config"]())

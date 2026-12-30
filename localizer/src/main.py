@@ -18,7 +18,7 @@ async def main():
         detector=ExportedDetector(device=device),
         segmenter=TextMaskSegmenter(device=device),
         cleaner=OpenCvCleaner(),  # AllWhiteCleaner(),
-        drawer=HorizontalDrawer(font_file=r"Some Font File"),
+        drawer=HorizontalDrawer(font=r"Some Font File Or Link"),
         ocr=MangaOCR(device=device),  # MangaOcr(device=torch.device('cuda:0')),
         color_detector=ColorDetector(),
     )

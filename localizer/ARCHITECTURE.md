@@ -85,7 +85,7 @@ pipeline:
   cleaner: {class: OpenCvCleaner}
   translator: {class: DeepLTranslator, args: {auth_key: "...", language: "en"}}
   ocr: {class: MangaOCR}
-  drawer: {class: HorizontalDrawer, args: {font_file: "font.ttf"}}
+  drawer: {class: HorizontalDrawer, args: {font: "font.ttf"}}
   color_detector: {class: Default}
 ```
 
@@ -99,7 +99,7 @@ pipeline:
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
 | OCR | `DebugOCR`, `ComicOCR` (five languages, by default a published model that it downloads, see [Comic OCR files](#comic-ocr-files)), `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
 | Translator | `DebugTranslator`, `PipeTranslator` (passthrough), `CTranslateTranslator`, `DeepLTranslator`, `HuggingFaceTranslator`, `OpenAiTranslator` |
-| Drawer | `HorizontalDrawer` (font-fit + wrap text renderer), `PolyglyphDrawer` (fallback fonts, rows or columns, all texts in one Polyglyph call; `drawing/writing.py` chooses direction and word splitting from language, bubble size and settings; `drawing/phrases.py` finds where Japanese and Chinese lines may end; needs the `polyglyph` extra, see the [README](README.md#optional-polyglyph)) |
+| Drawer | Both find their fonts with `drawing/font_source.py`, which downloads links once. `HorizontalDrawer` (font-fit + wrap text renderer), `PolyglyphDrawer` (fallback fonts, rows or columns, all texts in one Polyglyph call; `drawing/writing.py` chooses direction and word splitting from language, bubble size and settings; `drawing/phrases.py` finds where Japanese and Chinese lines may end; needs the `polyglyph` extra, see the [README](README.md#optional-polyglyph)) |
 
 ## Color-space convention
 

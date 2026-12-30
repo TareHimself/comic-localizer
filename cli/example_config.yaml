@@ -17,7 +17,7 @@ pipeline:
   drawer:
     class: HorizontalDrawer
     args:
-      font_file: PATH TO FONT FILE HERE
+      font: https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/comicrelief/ComicRelief-Bold.ttf
   ocr:
     class: MangaOCR
     args:

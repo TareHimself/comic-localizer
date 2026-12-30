@@ -170,12 +170,12 @@ def test_removing_letters(text: str, letters: tuple[str, ...], expected: str):
         {"margin_percent": -1},
         {"outline_percent": -1},
         {"outline_percent": 101},
-        {"font_files": []},
+        {"fonts": []},
     ],
 )
 def test_a_value_past_its_limit_is_refused(args: dict):
     with pytest.raises(ValueError):
-        PolyglyphDrawer(**{"font_files": [FONT], **args})
+        PolyglyphDrawer(**{"fonts": [FONT], **args})
 
 
 async def test_no_texts_draws_nothing():
