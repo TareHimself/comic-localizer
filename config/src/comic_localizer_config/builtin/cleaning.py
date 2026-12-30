@@ -1,5 +1,4 @@
 from comic_localizer.cleaning.all_white_cleaner import AllWhiteCleaner
-from comic_localizer.cleaning.deepfillv2 import DeepFillV2Cleaner
 from comic_localizer.cleaning.lama import LamaCleaner
 from comic_localizer.cleaning.opencv import OpenCvCleaner
 
@@ -15,14 +14,6 @@ def add_cleaners(registry: Registry) -> None:
         options=[
             Integer("radius", "Radius", "Inpainting radius", 1),
             Toggle("mask_after_inpaint", "Mask After Inpaint", default=False),
-        ],
-    )
-    registry.add(
-        DeepFillV2Cleaner,
-        label="DeepFillV2",
-        options=[
-            Text("model_path", "Model Path", "Path to the torchscript model"),
-            *_patch_options(),
         ],
     )
     registry.add(

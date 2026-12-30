@@ -95,7 +95,7 @@ pipeline:
 |---|---|
 | Detector | `ExportedDetector` (any model saved with `torch.export`, by default a published one that it downloads). See [Model files](#model-files) |
 | Segmenter | `TextMaskSegmenter` (finds single letters inside each detection). See [Text assignment](#text-assignment) |
-| Cleaner | `AllWhiteCleaner`, `OpenCvCleaner` (`cv2.inpaint`), `LamaCleaner`, `DeepFillV2Cleaner` (both share `PatchedAiCleaner`: torch-scripted inpainting models, optionally run per-patch instead of on the whole frame). `LamaCleaner` needs no `model_path` -- it pulls its default model from the Hub; `model_path` may be a local file, a `owner/name` repo id, or `owner/name:filename`. |
+| Cleaner | `AllWhiteCleaner`, `OpenCvCleaner` (`cv2.inpaint`), `LamaCleaner` (a `PatchedAiCleaner`: a torch-scripted inpainting model, optionally run per-patch instead of on the whole frame). `LamaCleaner` needs no `model_path` -- it pulls its default model from the Hub; `model_path` may be a local file, a `owner/name` repo id, or `owner/name:filename`. |
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
 | OCR | `DebugOCR`, `ComicOCR` (five languages, by default a published model that it downloads, see [Comic OCR files](#comic-ocr-files)), `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
 | Translator | `DebugTranslator`, `PipeTranslator` (passthrough), `CTranslateTranslator`, `DeepLTranslator`, `HuggingFaceTranslator`, `OpenAiTranslator` |

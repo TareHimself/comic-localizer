@@ -138,24 +138,6 @@
                 }
             }
         ],
-        "./src/comic_localizer/cleaning/deepfillv2.py": [
-            {
-                "code": "reportMissingParameterType",
-                "range": {
-                    "startColumn": 8,
-                    "endColumn": 23,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportMissingParameterType",
-                "range": {
-                    "startColumn": 8,
-                    "endColumn": 21,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./src/comic_localizer/cleaning/lama.py": [
             {
                 "code": "reportUnknownVariableType",

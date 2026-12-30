@@ -21,14 +21,13 @@ Extensible comic localizer
 - [Detection](https://huggingface.co/TareHimself/comic-detector) of bubbles and text. You can also [use another version or your own](./localizer/README.md#detection-model)
 - [OCR](https://huggingface.co/TareHimself/comic-ocr) for Japanese, English, Spanish, Korean and Chinese comics. You can also [use another version or your own](./localizer/README.md#comic-ocr)
 - Text mask segmentation
-- deepfillv2 inpainting
 - lama inpainting
 
 ## License
 [Apache License 2.0](./LICENSE). Two things have their own terms:
 
 - `fonts/LXGWMarkerGothic-Regular.ttf` has the [Open Font License](./fonts/LXGWMarkerGothic-OFL.txt).
-- Models have the license of whoever made them. The official deepfillv2 weights do not allow commercial use.
+- Models have the license of whoever made them.
 
 <!--
 Links are currently down, and I'm not sure when I will be able to bring them back up

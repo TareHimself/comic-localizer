@@ -40,7 +40,6 @@ OFFERED: dict[str, dict[str, tuple[str, dict[str, Any]]]] = {
     "cleaner": {
         "AllWhiteCleaner": ("Fill White", {}),
         "OpenCvCleaner": ("OpenCV", {"radius": 1, "mask_after_inpaint": False}),
-        "DeepFillV2Cleaner": ("DeepFillV2", {"model_path": "", **PATCHES}),
         "LamaCleaner": (
             "Lama",
             {
