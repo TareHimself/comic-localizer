@@ -6,7 +6,7 @@ from comic_localizer.core.constants import DetectionType
 from comic_localizer.core.plugin import DetectionResult, Detector
 
 ROOT = Path(__file__).parents[3]
-FONT = str(ROOT / "fonts/reiko.ttf")
+FONT = str(ROOT / "fonts/LXGWMarkerGothic-Regular.ttf")
 BUBBLE = (40, 30, 240, 170)
 
 

@@ -2,13 +2,13 @@ import asyncio
 import base64
 from typing import Optional
 import cv2
-import openai
 import numpy as np
 from pydantic import BaseModel
 from comic_localizer.core.plugin import (
     OCR,
     OcrResult,
 )
+from comic_localizer.openai_client import openai_client
 from more_itertools import chunked
 
 
@@ -33,12 +33,7 @@ class OpenAiOCR(OCR):
 
     def __init__(self, api_key: str, model=MODELS[0][1]) -> None:
         super().__init__()
-
-        # api_key = os.getenv("OPENAI_API_KEY")
-
-        if not api_key:
-            raise ValueError("Missing OpenAI API key")
-        self.openai = openai.Client(api_key=api_key)
+        self.openai = openai_client(api_key, used_by=type(self).__name__)
         self.model = model
         self.instructions = """Auto-detect the source language and text in each image, language codes should be ISO 639-1
 IMPORTANT:

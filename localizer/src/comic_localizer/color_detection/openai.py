@@ -2,13 +2,13 @@ import asyncio
 import base64
 from typing import Optional
 import cv2
-import openai
 import numpy as np
 from pydantic import BaseModel
 from comic_localizer.core.plugin import (
     ColorDetector,
     ColorDetectionResult,
 )
+from comic_localizer.openai_client import openai_client
 
 
 class Color(BaseModel):
@@ -45,12 +45,7 @@ class OpenAiColorDetector(ColorDetector):
 
     def __init__(self, api_key: str, model=MODELS[0][1]) -> None:
         super().__init__()
-
-        # api_key = os.getenv("OPENAI_API_KEY")
-
-        if not api_key:
-            raise ValueError("Missing OpenAI API key")
-        self.openai = openai.Client(api_key=api_key)
+        self.openai = openai_client(api_key, used_by=type(self).__name__)
         self.model = model
         self.instructions = """Auto-detect the color of the text, the outline size and outline color if it has one
 IMPORTANT:

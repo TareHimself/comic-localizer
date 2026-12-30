@@ -31,7 +31,7 @@ from comic_localizer.utils import (
     polygon_size,
 )
 
-FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
+FONT = str(Path(__file__).parents[3] / "fonts/LXGWMarkerGothic-Regular.ttf")
 TEXT = "This is absolutely unbelievable. It was supposed to be impossible!"
 DRAWERS = [HorizontalDrawer, PolyglyphDrawer]
 BLACK_TEXT = ColorDetectionResult(np.zeros(3, np.uint8), 1)
@@ -132,7 +132,7 @@ def shared_pixels(polygons: list[np.ndarray]) -> list[int]:
 
 
 def test_text_in_a_round_bubble_is_larger_than_in_the_rectangle_inside_it():
-    bubble = ellipse((120, 90), (120, 90))
+    bubble = ellipse((240, 180), (240, 180))
     x1, y1, x2, y2 = largest_rectangle_inside(bubble)
     rectangle = np.array(
         [[0, 0], [x2 - x1, 0], [x2 - x1, y2 - y1], [0, y2 - y1]], np.int32

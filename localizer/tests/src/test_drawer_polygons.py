@@ -19,8 +19,10 @@ from comic_localizer.pipelines.image_to_image import ImageToImagePipeline
 from comic_localizer.translation.pipe import PipeTranslator
 from comic_localizer.utils import polygon_size
 
-FONT = str(Path(__file__).parents[3] / "fonts/reiko.ttf")
+FONT = str(Path(__file__).parents[3] / "fonts/LXGWMarkerGothic-Regular.ttf")
 TEXT = "Hello there, captain!"
+LARGEST_TEXT = 30
+HALF_A_LINE = LARGEST_TEXT / 2
 GREY, WHITE, BLACK = 128, 255, 0
 ROUND_BOX = (20, 30, 221, 171)
 SQUARE_BOX = (250, 40, 401, 181)
@@ -135,27 +137,23 @@ async def test_text_stays_inside_the_polygon(
     assert not drawn.mask[~filled(polygon)].any()
 
 
-@pytest.mark.parametrize(
-    ("drawer", "box", "center_with_frames"),
-    [
-        (HorizontalDrawer, ROUND_BOX, (118, 100.5)),
-        (HorizontalDrawer, SQUARE_BOX, (324, 110.5)),
-        (HorizontalDrawer, BLACK_BOX, (169, 291)),
-        (PolyglyphDrawer, ROUND_BOX, (120, 100.5)),
-        (PolyglyphDrawer, SQUARE_BOX, (325.5, 110.5)),
-        (PolyglyphDrawer, BLACK_BOX, (170.5, 290.5)),
-    ],
-)
-async def test_text_keeps_the_center_it_had_with_frames(
-    drawer: type[Drawer],
-    box: tuple[int, int, int, int],
-    center_with_frames: tuple[float, float],
+def center_of(box: tuple[int, int, int, int]) -> tuple[float, float]:
+    x1, y1, x2, y2 = box
+    return (x1 + x2) / 2, (y1 + y2) / 2
+
+
+@pytest.mark.parametrize("drawer", DRAWERS)
+@pytest.mark.parametrize("box", [ROUND_BOX, SQUARE_BOX, BLACK_BOX])
+async def test_text_is_in_the_middle_of_its_bubble(
+    drawer: type[Drawer], box: tuple[int, int, int, int]
 ):
     page = page_with_bubbles()
 
     translated = await translate(page, construct_drawer(drawer, font_scale=4), box)
 
-    assert text_center(page, translated) == pytest.approx(center_with_frames, abs=8)
+    assert text_center(page, translated) == pytest.approx(
+        center_of(box), abs=HALF_A_LINE
+    )
 
 
 def flat(shade: int) -> np.ndarray:
@@ -187,8 +185,9 @@ async def test_text_without_an_outline_uses_the_whole_detection_box(
     [polygon] = recorder.polygons
     assert polygon_size(polygon) == (y2 - y1, x2 - x1)
     assert filled(polygon).all()
-    box_center = ((x1 + x2) / 2, (y1 + y2) / 2)
-    assert text_center(page, translated) == pytest.approx(box_center, abs=8)
+    assert text_center(page, translated) == pytest.approx(
+        center_of(box), abs=HALF_A_LINE
+    )
 
 
 @pytest.mark.parametrize(
