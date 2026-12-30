@@ -1,4 +1,3 @@
-# Adapted from https://github.com/enesmsahin/simple-lama-inpainting , maybe setup our own repo in the future since I can't make sense of the original lama repo
 from comic_localizer.core.plugin import (
     Cleaner,
     SegmentationResult,

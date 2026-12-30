@@ -5,7 +5,6 @@ import pytest
 import torch
 
 from comic_localizer.cleaning.patched_ai_cleaner import PatchedAiCleaner
-from comic_localizer.cleaning.deepfillv2 import DeepFillV2Cleaner
 from comic_localizer.cleaning.lama import LamaCleaner
 from comic_localizer.core.constants import DetectionType, SegmentationType
 from comic_localizer.core.plugin import DetectionResult, SegmentationResult
@@ -82,31 +81,9 @@ def test_base_class_load_model_must_be_overridden():
         PatchedAiCleaner()
 
 
-def test_deepfillv2_loads_from_its_model_path(monkeypatch):
-    seen = {}
-    sentinel = object()
-
-    def fake_load(path, map_location=None):
-        seen["path"], seen["map_location"] = path, map_location
-
-        class _M:
-            def eval(self_inner):
-                return sentinel
-
-        return _M()
-
-    monkeypatch.setattr(torch.jit, "load", fake_load)
-
-    cleaner = DeepFillV2Cleaner(model_path="/models/deepfill.pt", device=torch.device("cpu"))
-
-    assert cleaner.model is sentinel
-    assert seen["path"] == "/models/deepfill.pt"
-    assert seen["map_location"] == torch.device("cpu")
-
-
 def _fake_jit_load(seen: dict, sentinel):
     def fake_load(path, map_location=None):
-        seen["path"] = path
+        seen["path"], seen["device"] = path, map_location
 
         class _M:
             def eval(self_inner):
@@ -177,3 +154,12 @@ def test_lama_uses_a_local_model_path_when_given(monkeypatch):
 
     assert cleaner.model is sentinel
     assert seen["path"] == "/models/lama.pt"
+
+
+def test_lama_loads_its_model_on_the_chosen_device(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(torch.jit, "load", _fake_jit_load(seen, object()))
+
+    LamaCleaner(model_path="/models/lama.pt", device=torch.device("meta"))
+
+    assert seen["device"] == torch.device("meta")
