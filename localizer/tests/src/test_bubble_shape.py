@@ -176,6 +176,32 @@ async def test_text_keeps_the_margin_to_the_edge_of_the_bubble(
     assert to_edge[1:-1, 1:-1][mask > 0].min() >= margin
 
 
+def striped_art(size: tuple[int, int]) -> np.ndarray:
+    height, width = size
+    stripes = np.where(np.arange(height) // 20 % 2 == 0, 20, 120)
+    return np.repeat(stripes[:, None], width, axis=1)
+
+
+@pytest.mark.parametrize(
+    ("paper", "opacity"),
+    [(255, 1), (150, 1), (10, 1), (255, 0.85), (255, 0.7), (255, 0.5)],
+    ids=["white", "grey", "black", "15% clear", "30% clear", "50% clear"],
+)
+def test_outline_follows_the_bubble_whatever_its_paper(paper: int, opacity: float):
+    size = (330, 180)
+    art = striped_art(size)
+    edge = ellipse((90, 165), (84, 159))
+    bubble = fill_polygon(edge, size)
+    see_through = paper * opacity + art * (1 - opacity)
+    grey = np.where(bubble, see_through, art).astype(np.uint8)
+    cv2.polylines(grey, [edge], True, (0 if paper > 100 else 255,), 3)
+
+    outline = find_bubble_polygon(np.repeat(grey[..., None], 3, axis=2))
+
+    found = fill_polygon(outline, size)
+    assert (found & bubble).sum() / (found | bubble).sum() > 0.85
+
+
 @pytest.mark.parametrize("drawer", DRAWERS)
 @pytest.mark.parametrize("boxes", [TWO_JOINED, THREE_JOINED], ids=["two", "three"])
 async def test_texts_of_joined_bubbles_do_not_overlap(

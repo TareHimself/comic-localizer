@@ -584,7 +584,7 @@ def find_bubble_polygon(section: np.ndarray) -> Polygon:
         interpolation=cv2.INTER_LINEAR if scale > 1 else cv2.INTER_AREA,
     )
 
-    _, thresh = cv2.threshold(grey, 200, 255, cv2.THRESH_BINARY)
+    _, thresh = cv2.threshold(grey, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)
     mostly_white = np.mean(thresh > 127) > 0.5
     # morphology cleans up white areas, so the bubble has to be the black one
     if mostly_white:
