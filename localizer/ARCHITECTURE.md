@@ -370,7 +370,7 @@ plugin packages and the UI, and uses the same venv.
 ## Checks
 
 The root `.charter/config.json` lists the parts of the repository: `localizer`,
-`config`, `cli`, `ui` and `training`. Each part has its own `.charter/config.json` with its
+`config`, `cli` and `ui`. Each part has its own `.charter/config.json` with its
 checks. Run them from the folder of the part. GitHub runs the same commands for
 every part on each pull request.
 

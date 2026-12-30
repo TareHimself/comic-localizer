@@ -24,6 +24,12 @@ Extensible comic localizer
 - deepfillv2 inpainting
 - lama inpainting
 
+## License
+[Apache License 2.0](./LICENSE). Two things have their own terms:
+
+- `fonts/LXGWMarkerGothic-Regular.ttf` has the [Open Font License](./fonts/LXGWMarkerGothic-OFL.txt).
+- Models have the license of whoever made them. The official deepfillv2 weights do not allow commercial use.
+
 <!--
 Links are currently down, and I'm not sure when I will be able to bring them back up
 ## Datasets

@@ -1,1 +1,0 @@
-# This folder is mainly scratch work
