@@ -73,7 +73,7 @@ OFFERED: dict[str, dict[str, tuple[str, dict[str, Any]]]] = {
             "Text Mask",
             {
                 "repo": "TareHimself/comic-text-mask",
-                "revision": "v3",
+                "revision": "v4",
                 "device": "cpu",
                 "batch_size": 16,
             },
@@ -217,7 +217,7 @@ def test_an_option_left_out_gets_the_default_of_the_ui(monkeypatch):
     )
     for args in ({}, {"revision": None}, {"revision": ""}):
         REGISTRY.build({"class": "TextMaskSegmenter", "args": args})
-    assert revisions == ["v3", "", ""]
+    assert revisions == ["v4", "", ""]
 
 
 def test_the_detector_says_when_its_model_settings_count(monkeypatch):
