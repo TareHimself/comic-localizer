@@ -97,7 +97,7 @@ pipeline:
 | Segmenter | `TextMaskSegmenter` (finds single letters inside each detection). See [Text assignment](#text-assignment) |
 | Cleaner | `AllWhiteCleaner`, `OpenCvCleaner` (`cv2.inpaint`), `LamaCleaner`, `DeepFillV2Cleaner` (both share `PatchedAiCleaner`: torch-scripted inpainting models, optionally run per-patch instead of on the whole frame). `LamaCleaner` needs no `model_path` -- it pulls its default model from the Hub; `model_path` may be a local file, a `owner/name` repo id, or `owner/name:filename`. |
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
-| OCR | `DebugOCR`, `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
+| OCR | `DebugOCR`, `ComicOCR` (five languages, by default a published model that it downloads, see [Comic OCR files](#comic-ocr-files)), `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
 | Translator | `DebugTranslator`, `PipeTranslator` (passthrough), `CTranslateTranslator`, `DeepLTranslator`, `HuggingFaceTranslator`, `OpenAiTranslator` |
 | Drawer | `HorizontalDrawer` (font-fit + wrap text renderer), `PolyglyphDrawer` (fallback fonts, rows or columns, all texts in one Polyglyph call; `drawing/writing.py` chooses direction and word splitting from language, bubble size and settings; `drawing/phrases.py` finds where Japanese and Chinese lines may end; needs the `polyglyph` extra, see the [README](README.md#optional-polyglyph)) |
 
@@ -169,6 +169,27 @@ label_mapping: "speech=bubble, sfx=free, face=ignore"
 A wrong mapping stops the detector when it loads. Free text is skipped unless
 `skip_free_text` is off. Then a free text box is still dropped if at least half
 of it is inside one bubble box, because the model found the same text twice.
+
+## Comic OCR files
+
+`ComicOCR` runs a `VisionEncoderDecoderModel` of Transformers. Its files come from
+`model_path`, or if that is blank, from the Hugging Face `repo` at the tag, branch or
+commit `revision`. A model of your own needs the files that `save_pretrained` of the model
+and of the tokenizer write:
+
+| File | Has to say |
+|---|---|
+| `config.json` | `encoder.image_size`: the side of the square picture in pixels. `n_positions` of the decoder: the longest text plus 2, for the start sign and the language. `decoder_start_token_id`, `eos_token_id` and `pad_token_id` |
+| `tokenizer.json` | the letters |
+| `tokenizer_config.json` | `extra_special_tokens`: a list with one token for each language, such as `<ja>` |
+| `model.safetensors` | the weights |
+
+`ocr/comic_picture.py` puts each crop in the middle of the square, on the median color of
+its edges. The model gets RGB with the ImageNet mean and spread, and writes the language
+first, then the letters. The first token can only be a language.
+
+A model of another kind, a damaged file, and weights or letters that do not belong to the
+model stop the OCR when it loads.
 
 ## Long pages
 

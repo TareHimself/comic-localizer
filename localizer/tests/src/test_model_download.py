@@ -1,9 +1,6 @@
 """The detector gets its model from a stand-in for Hugging Face on this computer."""
 
 import re
-import threading
-from collections.abc import Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -19,73 +16,19 @@ CPU = torch.device("cpu")
 OURS = "TareHimself/comic-detector"
 
 
-class Hub:
-    """Holds a model.pt2 for each repo and version. Its commit is the version, padded."""
-
-    def __init__(self) -> None:
-        self.files: dict[tuple[str, str], bytes] = {}
-        self.requests: list[str] = []
-        self.refusal: int | None = None
-
-    def answer(self, address: str) -> tuple[int, dict[str, str], bytes]:
-        self.requests.append(address)
-        if self.refusal:
-            return self.refusal, {}, b""
-        owner, name, _, version, file = address.strip("/").split("/")
-        repo = f"{owner}/{name}"
-        if repo not in {known for known, _ in self.files}:
-            return 401, {"X-Error-Code": "RepoNotFound"}, b""
-        if (repo, version) not in self.files:
-            return 404, {"X-Error-Code": "RevisionNotFound"}, b""
-        content = self.files[repo, version]
-        if file != "model.pt2" or not content:
-            return 404, {"X-Error-Code": "EntryNotFound"}, b""
-        commit = version.encode().hex().ljust(40, "0")
-        return 200, {"X-Repo-Commit": commit, "ETag": f'"{commit}"'}, content
-
-
-@pytest.fixture
-def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Hub]:
-    hub = Hub()
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_HEAD(self) -> bytes:
-            status, headers, content = hub.answer(self.path)
-            self.send_response(status)
-            for name, value in headers.items():
-                self.send_header(name, value)
-            self.send_header("Content-Length", str(len(content)))
-            self.end_headers()
-            return content
-
-        def do_GET(self) -> None:
-            self.wfile.write(self.do_HEAD())
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    address = f"http://127.0.0.1:{server.server_port}"
-    for name, value in {
-        "ENDPOINT": address,
-        "HUGGINGFACE_CO_URL_TEMPLATE": address
-        + "/{repo_id}/resolve/{revision}/{filename}",
-        "HF_HUB_CACHE": str(tmp_path / "cache"),
-        "HF_HUB_OFFLINE": False,
-    }.items():
-        monkeypatch.setattr(constants, name, value)
-    yield hub
-    server.shutdown()
-    server.server_close()
-
-
-def model_with(folder: Path, bubble: str) -> bytes:
+def model_with(folder: Path, bubble: str) -> dict[str, bytes]:
     paints = [Paint(RED, bubble), Paint(GREEN, "text")]
-    return save_model(folder / f"{bubble}.pt2", paints).read_bytes()
+    return holding(save_model(folder / f"{bubble}.pt2", paints).read_bytes())
+
+
+def holding(model: bytes) -> dict[str, bytes]:
+    return {"model.pt2": model}
 
 
 def test_the_published_model_of_the_default_version_is_used(hub, tmp_path):
     hub.files = {
         (OURS, "v1.1"): model_with(tmp_path, "bubble"),
-        (OURS, "main"): b"a newer one",
+        (OURS, "main"): holding(b"a newer one"),
     }
     assert ExportedDetector(device=CPU).model.classes == ("bubble", "text")
 
@@ -139,7 +82,7 @@ def test_a_downloaded_model_works_offline(hub, tmp_path, monkeypatch):
     ],
 )
 def test_a_failed_download_says_why(hub, repo, revision, reason):
-    hub.files = {(OURS, "v1.1"): b"a model", (OURS, "empty"): b""}
+    hub.files = {(OURS, "v1.1"): holding(b"a model"), (OURS, "empty"): {}}
     with pytest.raises(ModelFileError) as error:
         ExportedDetector(device=CPU, repo=repo, revision=revision)
     message = str(error.value)
@@ -171,7 +114,7 @@ def test_a_missing_connection_is_shown(hub, monkeypatch):
 
 
 def test_a_downloaded_file_is_checked_like_an_own_one(hub, tmp_path):
-    hub.files = {(OURS, "v1.1"): b"not a model"}
+    hub.files = {(OURS, "v1.1"): holding(b"not a model")}
     own = tmp_path / "own.pt2"
     own.write_bytes(b"not a model")
     messages = []

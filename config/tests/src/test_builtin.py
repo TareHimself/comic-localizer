@@ -112,6 +112,15 @@ OFFERED: dict[str, dict[str, tuple[str, dict[str, Any]]]] = {
             "Hugging Face",
             {"model_url": "TareHimself/manga-ocr-base", "device": "cpu"},
         ),
+        "ComicOCR": (
+            "Comic",
+            {
+                "model_path": "",
+                "repo": "TareHimself/comic-ocr",
+                "revision": "v1",
+                "device": "cpu",
+            },
+        ),
         "MangaOCR": ("Manga (by kha white)", {"device": "cpu"}),
         "OpenAiOCR": ("Open AI", {"api_key": "", "model": GPT}),
         "MinstralOCR": ("Minstral OCR", {"api_key": "", "model": "mistral-ocr-latest"}),
