@@ -1,5 +1,5 @@
 target-version = "py312"
-extend-exclude = ["training", "**/.local"]
+extend-exclude = ["**/.local"]
 
 [lint]
 select = [

@@ -1,3 +1,5 @@
+# Local training data from before the scripts moved out
+/training/
 **/.local/
 **/.venv/
 *.pt

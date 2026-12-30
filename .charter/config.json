@@ -27,11 +27,6 @@
         "config",
         "localizer"
       ]
-    },
-    {
-      "path": "training",
-      "holds": "model training, separate from the product",
-      "mayImport": []
     }
   ]
 }
