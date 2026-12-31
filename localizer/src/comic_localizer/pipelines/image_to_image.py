@@ -1,3 +1,4 @@
+from comic_localizer.core.constants import DetectionType
 from comic_localizer.core.pipeline import Pipeline
 from comic_localizer.core.plugin import (
     DetectionResult,
@@ -77,6 +78,18 @@ def place_on_page(outline: Polygon) -> tuple[Polygon, Vector4i]:
     return polygon, np.array([x, y, x + width, y + height], np.int32)
 
 
+def find_text_outline(cleaned_frame: np.ndarray, detection: DetectionResult) -> Polygon:
+    """The shape a text may fill, in page pixels"""
+    x1, y1, x2, y2 = detection.bbox
+    if detection.type == DetectionType.TextOnPage:
+        right, bottom = x2 - 1, y2 - 1
+        return np.array(
+            [[x1, y1], [right, y1], [right, bottom], [x1, bottom]], np.int32
+        )
+    outline = find_bubble_polygon(cleaned_frame[y1:y2, x1:x2])
+    return outline + np.array([x1, y1], outline.dtype)
+
+
 def describe_size(shape: tuple[int, ...]) -> str:
     height, width, *channels = shape
     return "x".join(str(size) for size in (width, height, *channels))
@@ -149,10 +162,7 @@ class ImageToImagePipeline(Pipeline):
             x1, y1, x2, y2 = result.bbox
             own_mask = self.make_mask(frame, [segment])[y1:y2, x1:x2]
             other_mask = cv2.subtract(mask[y1:y2, x1:x2], own_mask)
-            outline = find_bubble_polygon(cleaned_frame[y1:y2, x1:x2])
-            polygon, draw_bbox = place_on_page(
-                outline + np.array([x1, y1], outline.dtype)
-            )
+            polygon, draw_bbox = place_on_page(find_text_outline(cleaned_frame, result))
 
             sections.append(
                 FrameSection(

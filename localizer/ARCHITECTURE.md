@@ -33,6 +33,9 @@ src/comic_localizer/
 ├── translation/       # Translator plugins (translate OCR text)
 ├── drawing/          # Drawer plugins (render translated text back into the image)
 ├── pipelines/        # ImageToImagePipeline and CbzPipeline (orchestration)
+├── atlas_packing.py  # Packs crops onto one image
+├── generation.py     # Length limit of generated text
+├── openai_client.py  # Client that the OpenAI plugins share
 └── utils.py          # Shared helpers (color conversion, text layout, language codes, ...)
 ```
 
@@ -288,13 +291,15 @@ internal dataclasses carry state through the pipeline:
   detections and (once computed) segments.
 - `FrameSection` — one detected region within a frame: the raw crop, the
   cleaned crop, the crop fed to OCR that shows only the text of this detection
-  (`text`), the mask of that text, and the bubble's `polygon` (via `find_bubble_polygon`) with
-  `draw_bbox`, its place on the page. A drawer gets only the polygon, moved so
+  (`text`), the mask of that text, and the `polygon` its text may fill with
+  `draw_bbox`, its place on the page. The polygon is the outline of the bubble
+  (via `find_bubble_polygon`), or the whole detection box for free text. A drawer gets only the polygon, moved so
   that its smallest x and y are 0, and returns a picture and a mask of the
   polygon's size. A drawer that needs a rectangle calls
   `largest_rectangle_inside`. Before drawing, `cut_shared_areas` cuts the area
   that two polygons of a page share down its middle, so joined bubbles do not
-  get text on top of each other. A polygon inside another one stays whole.
+  get text on top of each other. The same goes for the box of a free text that
+  covers part of another text. A polygon inside another one stays whole.
 
 ### `CbzPipeline` (`pipelines/cbz.py`)
 
@@ -320,7 +325,7 @@ flowchart TD
     F --> G["clean_frames_using_masks_and_detections\ncomposite cleaned pixels only inside\nmask ∩ detection boxes"]
     G --> H{"OCR plugin is the\nno-op default class?"}
     H -- Yes --> CLEANONLY["Return cleaned frame\n(clean-only mode, no translation)"]
-    H -- No --> I["extract_detected_sections_batched\nper detection: raw crop, cleaned crop,\nmask and OCR image of its own text, bubble polygon"]
+    H -- No --> I["extract_detected_sections_batched\nper detection: raw crop, cleaned crop,\nmask and OCR image of its own text, polygon"]
     I --> J["OCR(section.text for each section)"]
     J --> K{"OCR text\nnon-empty?"}
     K -- No --> DROP["Drop section\n(the original stays)"]
