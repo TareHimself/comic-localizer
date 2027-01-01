@@ -74,16 +74,8 @@ Both drawers use the largest font size that fits the bubble, up to a limit that 
 
 A text that does not fit is not drawn. The original stays on the page, and a warning gives the reason.
 
-## Optional: Polyglyph
-`PolyglyphDrawer` needs the `polyglyph` extra. It is built from source, so install [Rust](https://rustup.rs) first.
-
-```bash
-uv sync --extra polyglyph
-```
-
-The same command works in `cli` and `ui`. Without the extra, the drawer is not offered.
-
-It fits the text into the shape of the bubble. `HorizontalDrawer` uses the largest rectangle inside the bubble. A letter that no font has is removed (a dash becomes a space), with a warning. In code, `draw_texts` returns the result and the removed letters of each text.
+## PolyglyphDrawer
+`PolyglyphDrawer` fits the text into the shape of the bubble. `HorizontalDrawer` uses the largest rectangle inside the bubble. A letter that no font has is removed (a dash becomes a space), with a warning. In code, `draw_texts` returns the result and the removed letters of each text.
 
 Lines of Japanese and Chinese end between words, found by [BudouX](https://github.com/google/budoux). They end between whole phrases if the text keeps 90% of its size, else between words if it keeps 80%, else anywhere the typesetting rules allow. BudouX guesses, so slang can still be cut. In code, the lines of a result have an invisible U+2060 between letters that stay together.
 

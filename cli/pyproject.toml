@@ -9,9 +9,6 @@ dependencies = [
   "comic-localizer-config",
 ]
 
-[project.optional-dependencies]
-polyglyph = ["comic-localizer-config[polyglyph]"]
-
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"

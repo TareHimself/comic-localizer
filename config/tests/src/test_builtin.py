@@ -1,8 +1,6 @@
 """The plugins of comic-localizer as the default registry offers them."""
 
 import inspect
-import subprocess
-import sys
 from typing import Any
 
 import pytest
@@ -297,19 +295,6 @@ def test_a_wrong_label_mapping_stops_before_the_model_loads(text: str, problem: 
 def test_wrong_fonts(fonts: object, problem: str):
     with pytest.raises(ValueError, match=problem):
         REGISTRY.build({"class": "PolyglyphDrawer", "args": {"fonts": fonts}})
-
-
-def test_without_polyglyph_the_other_drawer_is_offered():
-    script = f"""
-import sys
-sys.modules["polyglyph"] = None
-from comic_localizer.core.plugin import Drawer
-from comic_localizer_config import default_registry
-registry = default_registry()
-assert [e.name for e in registry.subclasses_of(Drawer)] == ["HorizontalDrawer"]
-registry.build({{"class": "HorizontalDrawer", "args": {{"font": {FONT!r}}}}})
-"""
-    subprocess.run([sys.executable, "-c", script], check=True)
 
 
 def test_the_default_device_is_the_first_card(monkeypatch):

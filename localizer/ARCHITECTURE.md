@@ -102,7 +102,7 @@ pipeline:
 | ColorDetector | `BasicColorDetector` (black-on-white heuristic), `OpenAiColorDetector` |
 | OCR | `DebugOCR`, `ComicOCR` (five languages, by default a published model that it downloads, see [Comic OCR files](#comic-ocr-files)), `MangaOCR`, `HuggingFaceOCR`, `OpenAiOCR`, `MinstralOCR`, `GoogleCloudOCR` |
 | Translator | `DebugTranslator`, `PipeTranslator` (passthrough), `CTranslateTranslator`, `DeepLTranslator`, `HuggingFaceTranslator`, `OpenAiTranslator` |
-| Drawer | Both find their fonts with `drawing/font_source.py`, which downloads links once. `HorizontalDrawer` (font-fit + wrap text renderer), `PolyglyphDrawer` (fallback fonts, rows or columns, all texts in one Polyglyph call; `drawing/writing.py` chooses direction and word splitting from language, bubble size and settings; `drawing/phrases.py` finds where Japanese and Chinese lines may end; needs the `polyglyph` extra, see the [README](README.md#optional-polyglyph)) |
+| Drawer | `HorizontalDrawer` (wraps the text in the largest rectangle inside the bubble), `PolyglyphDrawer` (fits the text into the shape of the bubble, in rows or columns, with fallback fonts, see the [README](README.md#polyglyphdrawer)). `drawing/font_source.py` loads the fonts for both, and downloads a linked font only the first time. For `PolyglyphDrawer`, `drawing/writing.py` chooses the direction and how words are split, and `drawing/phrases.py` finds where Japanese and Chinese lines can end |
 
 ## Color-space convention
 
