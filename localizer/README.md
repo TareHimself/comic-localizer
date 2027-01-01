@@ -75,7 +75,7 @@ Both drawers use the largest font size that fits the bubble, up to a limit that 
 A text that does not fit is not drawn. The original stays on the page, and a warning gives the reason.
 
 ## Optional: Polyglyph
-`PolyglyphDrawer` needs the `polyglyph` extra. It is built from source, so install [Rust](https://rustup.rs) first.
+`PolyglyphDrawer` needs the `polyglyph` extra:
 
 ```bash
 uv sync --extra polyglyph

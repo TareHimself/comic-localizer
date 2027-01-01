@@ -237,7 +237,7 @@ requires-dist = [
     { name = "openai", specifier = "==2.14.0" },
     { name = "opencv-python-headless", specifier = ">=4.11.0.86" },
     { name = "pillow", specifier = ">=12.0.0" },
-    { name = "polyglyph", marker = "extra == 'polyglyph'", git = "https://github.com/TareHimself/polyglyph?subdirectory=crates%2Fpolyglyph-python&rev=cf1e8db19879a5d285973df7d4c266f5b0ec2eb8" },
+    { name = "polyglyph", marker = "extra == 'polyglyph'", specifier = ">=0.1.0" },
     { name = "protobuf", specifier = ">=6.33.1" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyphen", specifier = ">=0.17.2" },
@@ -1219,9 +1219,18 @@ wheels = [
 [[package]]
 name = "polyglyph"
 version = "0.1.0"
-source = { git = "https://github.com/TareHimself/polyglyph?subdirectory=crates%2Fpolyglyph-python&rev=cf1e8db19879a5d285973df7d4c266f5b0ec2eb8#cf1e8db19879a5d285973df7d4c266f5b0ec2eb8" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cb/6a/7be27e59a4dd87cb18b6061c5dd4d52bc89e214f6c0720ce837999ff0a83/polyglyph-0.1.0.tar.gz", hash = "sha256:c6d3aabfda766882a8e625b5a21626cd0e7599d9e558ef282ee67779c4330476", size = 328355, upload-time = "2027-01-01T03:06:02.336Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/74/6b/4a352a7b52214f3872f4f46c4bfe9307ab1458d52c20c373719519abc4b1/polyglyph-0.1.0-cp312-abi3-macosx_10_12_x86_64.whl", hash = "sha256:f8fd2f77de4c447b5274a797722754db8a1965662115dd4bba61e57c2a52e3e9", size = 2156576, upload-time = "2027-01-01T03:05:52.558Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/39/71ec40e844a753194bad27d9c8bc7d29f75ffde484fb93edc620476748fe/polyglyph-0.1.0-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:8e805db98ff4d4ea15075a4b92c96561a4ece0668bd78d06f7ba227d0a65cb4b", size = 2134657, upload-time = "2027-01-01T03:05:54.32Z" },
+    { url = "https://files.pythonhosted.org/packages/10/b6/c3c4528618fcb03714a3cff3d1c1d0f4815f1321a8d03b41c8e00e36dcf9/polyglyph-0.1.0-cp312-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b85d9a2d7ca109c4e810324ec63cefcd0453f9fe36aeabf0a6fe4b70f1eec062", size = 2239371, upload-time = "2027-01-01T03:05:55.787Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/3b/5935927e12a02cfe558b37b45025d13cc793ca9c6d89ca7ddb6effcf096c/polyglyph-0.1.0-cp312-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:f9bc21482b38992f20c442c317af9533c6cd6112130d06a8fbd5cdb3f913b10b", size = 2246864, upload-time = "2027-01-01T03:05:57.302Z" },
+    { url = "https://files.pythonhosted.org/packages/af/f9/4bbbca2ce783b579d144e2c4ee9ff33cb2ec4fa104f4d97e91f1baf4b5c1/polyglyph-0.1.0-cp312-abi3-win_amd64.whl", hash = "sha256:ff5fca8e5fd13778c9bf6d3facc44d3208c28afd43810715f1b364bb5ae4ac82", size = 1969799, upload-time = "2027-01-01T03:05:58.811Z" },
+    { url = "https://files.pythonhosted.org/packages/67/12/97ea3e6f7937577881c6ad77795cd1af9b0bdbd93a8a4a66a1f1e974aa61/polyglyph-0.1.0-cp312-abi3-win_arm64.whl", hash = "sha256:38f9d89ba1ff6bf48f766af3eb797ce217707920a736090e74b8bffce10bb68d", size = 1915927, upload-time = "2027-01-01T03:06:00.278Z" },
 ]
 
 [[package]]
