@@ -1,6 +1,6 @@
-from importlib.util import find_spec
-
 from comic_localizer.drawing.horizontal import HorizontalDrawer
+from comic_localizer.drawing.polyglyph import PolyglyphDrawer
+from comic_localizer.drawing.writing import Direction, Orientation
 
 from comic_localizer_config.options import (
     Choice,
@@ -24,8 +24,7 @@ def add_drawers(registry: Registry) -> None:
             *_size_options(),
         ],
     )
-    if find_spec("polyglyph") is not None:
-        _add_polyglyph(registry)
+    _add_polyglyph(registry)
 
 
 def _size_options() -> list[Option]:
@@ -59,9 +58,6 @@ def _size_options() -> list[Option]:
 
 
 def _add_polyglyph(registry: Registry) -> None:
-    from comic_localizer.drawing.polyglyph import PolyglyphDrawer
-    from comic_localizer.drawing.writing import Direction, Orientation
-
     registry.add(
         PolyglyphDrawer,
         label="Polyglyph",

@@ -11,7 +11,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "coverage>=7.13.5",
-    "comic-localizer[polyglyph]",
+    "comic-localizer",
     "comic-localizer-config",
     "poethepoet>=0.31.1",
     "pytest>=9.0.2",

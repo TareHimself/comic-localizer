@@ -186,6 +186,7 @@ version = "0.1.0"
 source = { editable = "../" }
 dependencies = [
     { name = "accelerate" },
+    { name = "budoux" },
     { name = "ctranslate2" },
     { name = "deepl" },
     { name = "easyocr" },
@@ -206,6 +207,7 @@ dependencies = [
     { name = "openai" },
     { name = "opencv-python-headless" },
     { name = "pillow" },
+    { name = "polyglyph" },
     { name = "protobuf" },
     { name = "pydantic" },
     { name = "pyphen" },
@@ -216,16 +218,10 @@ dependencies = [
     { name = "unidic-lite" },
 ]
 
-[package.optional-dependencies]
-polyglyph = [
-    { name = "budoux" },
-    { name = "polyglyph" },
-]
-
 [package.metadata]
 requires-dist = [
     { name = "accelerate", specifier = ">=1.12.0" },
-    { name = "budoux", marker = "extra == 'polyglyph'", specifier = ">=0.11.0" },
+    { name = "budoux", specifier = ">=0.11.0" },
     { name = "ctranslate2", specifier = ">=4.6.0" },
     { name = "deepl", specifier = ">=1.25.0" },
     { name = "easyocr", specifier = ">=1.7.2" },
@@ -246,7 +242,7 @@ requires-dist = [
     { name = "openai", specifier = "==2.14.0" },
     { name = "opencv-python-headless", specifier = ">=4.11.0.86" },
     { name = "pillow", specifier = ">=12.0.0" },
-    { name = "polyglyph", marker = "extra == 'polyglyph'", specifier = ">=0.1.0" },
+    { name = "polyglyph", specifier = ">=0.1.0" },
     { name = "protobuf", specifier = ">=6.33.1" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyphen", specifier = ">=0.17.2" },
@@ -256,7 +252,6 @@ requires-dist = [
     { name = "transformers", specifier = ">=5.16.1,<6" },
     { name = "unidic-lite", specifier = ">=1.0.8" },
 ]
-provides-extras = ["polyglyph"]
 
 [[package]]
 name = "comic-localizer-config"
@@ -270,10 +265,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "comic-localizer", editable = "../" },
-    { name = "comic-localizer", extras = ["polyglyph"], marker = "extra == 'polyglyph'", editable = "../" },
     { name = "pyyaml", specifier = ">=6.0.3" },
 ]
-provides-extras = ["polyglyph"]
 
 [[package]]
 name = "coverage"
@@ -2394,7 +2387,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "basedpyright" },
-    { name = "comic-localizer", extra = ["polyglyph"] },
+    { name = "comic-localizer" },
     { name = "comic-localizer-config" },
     { name = "coverage" },
     { name = "deptry" },
@@ -2413,7 +2406,7 @@ requires-dist = [{ name = "numpy", specifier = ">=2.3.5" }]
 [package.metadata.requires-dev]
 dev = [
     { name = "basedpyright", specifier = ">=1.40.2" },
-    { name = "comic-localizer", extras = ["polyglyph"], editable = "../" },
+    { name = "comic-localizer", editable = "../" },
     { name = "comic-localizer-config", editable = "../../config" },
     { name = "coverage", specifier = ">=7.13.5" },
     { name = "deptry", specifier = ">=0.25.1" },
