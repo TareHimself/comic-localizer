@@ -1,4 +1,4 @@
-"""Finds objects on long pages: split the page, detect in each piece, merge the boxes."""
+"""Finds objects on long and double pages: split the page, detect in each piece, merge the boxes."""
 
 import math
 from collections.abc import Callable, Sequence
@@ -13,6 +13,11 @@ from comic_localizer.core.typing import Vector4i
 type Detect = Callable[[list[np.ndarray]], list[list[DetectionResult]]]
 type PageSize = tuple[int, int]
 """Height and width"""
+
+DOUBLE_PAGE_RATIO = 1.2
+"""Minimum width-to-height ratio of a double page"""
+HALF_WIDTH = 0.58
+"""Width of each half as a fraction of the page width. Above 0.5, the halves overlap"""
 
 
 @dataclass(frozen=True)
@@ -93,14 +98,21 @@ def detect_in_pieces(
 
 
 def split_page(page_size: PageSize, settings: PieceSettings) -> list[Vector4i]:
-    """Boxes of the pieces in page pixels, spread evenly along the longer side"""
+    """Boxes of the pieces in page pixels"""
+    height, width = page_size
+    if max(page_size) > settings.page_pixels(settings.piece_length, page_size):
+        return _split_strip(page_size, settings)
+    if width > settings.piece_length and width >= DOUBLE_PAGE_RATIO * height:
+        return _split_double_page(page_size)
+    return [np.array([0, 0, width, height], np.int32)]
+
+
+def _split_strip(page_size: PageSize, settings: PieceSettings) -> list[Vector4i]:
+    """Spread evenly along the longer side"""
     height, width = page_size
     piece_length = settings.page_pixels(settings.piece_length, page_size)
     overlap = settings.page_pixels(settings.overlap, page_size)
     length = max(page_size)
-    if length <= piece_length:
-        return [np.array([0, 0, width, height], np.int32)]
-
     count = math.ceil((length - overlap) / (piece_length - overlap))
     last_start = length - piece_length
     starts = [last_start * index // (count - 1) for index in range(count)]
@@ -111,6 +123,15 @@ def split_page(page_size: PageSize, settings: PieceSettings) -> list[Vector4i]:
         ]
     return [
         np.array([start, 0, start + piece_length, height], np.int32) for start in starts
+    ]
+
+
+def _split_double_page(page_size: PageSize) -> list[Vector4i]:
+    height, width = page_size
+    half_width = round(width * HALF_WIDTH)
+    return [
+        np.array([0, 0, half_width, height], np.int32),
+        np.array([width - half_width, 0, width, height], np.int32),
     ]
 
 

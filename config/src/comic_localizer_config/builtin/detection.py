@@ -62,7 +62,8 @@ def add_detectors(registry: Registry) -> None:
             Toggle(
                 "split_long_pages",
                 "Split Long Pages",
-                "Cut long strips into overlapping pieces, so bubbles stay large enough",
+                "Cut long strips and double pages into overlapping pieces, so the "
+                "model sees the text larger",
                 True,
             ),
             Integer(

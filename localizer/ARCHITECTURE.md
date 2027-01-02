@@ -197,13 +197,14 @@ model stop the OCR when it loads.
 ## Long pages
 
 A model shrinks every page to its input size, so the bubbles on a long strip get
-too small to find. `detection/pieces.py` solves this for any detector:
+too small to find. On a double page, each page gets only half of the width.
+`detection/pieces.py` solves this for any detector:
 
 ```mermaid
 flowchart LR
-    P["Page"] --> Q{"Fits in one\npiece?"}
-    Q -- Yes --> W["Detect the whole page"]
-    Q -- No --> S["split_page"] --> D["Detect the pieces\nin batches"] --> M["merge_pieces"]
+    P["Page"] --> Q{"Strip or\ndouble page?"}
+    Q -- No --> W["Detect the whole page"]
+    Q -- Yes --> S["split_page"] --> D["Detect the pieces\nin batches"] --> M["merge_pieces"]
 ```
 
 The short side of a page is shrunk to `page_budget` pixels, 200 by default. If
@@ -211,11 +212,16 @@ the long side is then longer than 640, it is cut into pieces of 640 that overlap
 by at least 160. With 200, that is every page more than 3.2 times as long as wide.
 The page is cut at full size and the model does the shrinking.
 
+A double page is not that long, so it has its own rule. A page that is more than
+640 pixels wide and at least 1.2 times as wide as high is cut into two halves.
+Each half is 58% of the width, so they share 16% around the fold. A single wide
+picture of that shape is cut too.
+
 Set these for `ExportedDetector`:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `split_long_pages` | on | Off detects every page as a whole |
+| `split_long_pages` | on | Cuts strips and double pages. Off detects every page as a whole |
 | `page_budget` | 200 | 1 to 640. A larger value shows larger bubbles to the model and makes more pieces |
 
 A larger budget is not always better. Models that learned from whole pages take

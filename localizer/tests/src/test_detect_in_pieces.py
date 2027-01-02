@@ -179,6 +179,69 @@ def test_wide_page():
     assert found == [(BUBBLE, drawn.box, 0.5) for drawn in objects]
 
 
+def test_double_page_is_detected_as_two_halves():
+    seen: list[tuple[int, int]] = []
+
+    def detect(images: list[np.ndarray]) -> list[list[DetectionResult]]:
+        seen.extend((image[0, 0, 1], image[0, -1, 1] + 1) for image in images)
+        return [[] for _ in images]
+
+    detect_in_pieces([page_of(1654, 1170)], detect, PieceSettings())
+
+    assert seen == [(0, 959), (695, 1654)]
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "count"),
+    [
+        (1200, 1000, 2),
+        (1199, 1000, 1),
+        (1000, 1200, 1),
+        (641, 500, 2),
+        (640, 500, 1),
+        (3200, 1000, 2),
+    ],
+)
+def test_which_pages_count_as_double(width: int, height: int, count: int):
+    assert len(split_page((height, width), PieceSettings())) == count
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "page_budget", "pieces"),
+    [
+        (827, 1170, 200, [(0, 0, 827, 1170)]),
+        (1000, 1000, 200, [(0, 0, 1000, 1000)]),
+        (900, 3000, 200, [(0, 0, 900, 2880), (0, 120, 900, 3000)]),
+        (800, 3000, 200, [(0, 0, 800, 2560), (0, 440, 800, 3000)]),
+        (3000, 800, 200, [(0, 0, 2560, 800), (440, 0, 3000, 800)]),
+        (1654, 1170, 640, [(0, 0, 1170, 1170), (484, 0, 1654, 1170)]),
+    ],
+)
+def test_other_pages_are_not_cut_as_double_pages(
+    width: int, height: int, page_budget: int, pieces: list[Box]
+):
+    found = split_page((height, width), PieceSettings(page_budget=page_budget))
+
+    assert [tuple(piece.tolist()) for piece in found] == pieces
+
+
+def test_random_overlapping_objects_on_double_pages():
+    rng = np.random.default_rng(0)
+    page = page_of(1000, 800)
+    for _ in range(400):
+        lefts, tops = rng.integers(0, 900, 5), rng.integers(0, 700, 5)
+        rights = np.minimum(lefts + rng.integers(20, 700, 5), 1000)
+        bottoms = np.minimum(tops + rng.integers(20, 300, 5), 800)
+        boxes = np.stack([lefts, tops, rights, bottoms], axis=1).tolist()
+        drawn = [Drawn(tuple(box)) for box in boxes]
+
+        [results] = detect_in_pieces([page], model_that_sees(drawn), PieceSettings())
+
+        assert sorted(tuple(r.bbox.tolist()) for r in results) == sorted(
+            item.box for item in drawn
+        )
+
+
 @pytest.mark.parametrize(
     ("name", "value"),
     [

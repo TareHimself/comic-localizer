@@ -314,6 +314,31 @@ async def test_long_strips(detector_with):
         detector_with(paints, page_budget=641)
 
 
+@pytest.mark.parametrize(
+    "across", [(200, 320), (750, 900), (800, 1100), (500, 750), (400, 1300)]
+)
+async def test_an_object_on_a_double_page_is_returned_once(detector_with, across):
+    bubble = (across[0], 300, across[1], 700)
+
+    found = await found_on(
+        detector_with([BUBBLE]), painted_page(1654, 1170, [(RED, bubble)])
+    )
+
+    assert len(found) == 1
+    assert_near([found[0][1]], [bubble], 4)
+
+
+@pytest.mark.parametrize(("split_long_pages", "count"), [(True, 1), (False, 0)])
+async def test_double_pages_are_split_only_when_asked(
+    detector_with, split_long_pages, count
+):
+    """The bubble is 39 pixels wide in the whole page and 55 in a half"""
+    page = painted_page(1654, 1170, [(RED, (200, 300, 300, 400))])
+    detector = detector_with([BUBBLE], smallest=50, split_long_pages=split_long_pages)
+
+    assert len(await found_on(detector, page)) == count
+
+
 def test_a_wrong_file_stops_the_detector(tmp_path):
     def message(path: Path) -> str:
         with pytest.raises(ValueError) as error:
