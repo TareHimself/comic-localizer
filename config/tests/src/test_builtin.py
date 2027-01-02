@@ -219,6 +219,13 @@ def test_an_option_left_out_gets_the_default_of_the_ui(monkeypatch):
     assert revisions == ["v4", "", ""]
 
 
+def test_split_long_pages_says_that_it_cuts_double_pages():
+    options = {
+        option.name: option for option in REGISTRY.entry("ExportedDetector").options
+    }
+    assert "strips and double pages" in options["split_long_pages"].description
+
+
 def test_the_detector_says_when_its_model_settings_count(monkeypatch):
     options = {
         option.name: option for option in REGISTRY.entry("ExportedDetector").options
